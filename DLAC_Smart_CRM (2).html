@@ -1,0 +1,2561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DLAC Smart CRM — Tom Freyer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --navy: #0d1f3c;
+    --navy-mid: #162d54;
+    --navy-light: #1e3d72;
+    --blue: #2563b0;
+    --blue-bright: #3b82f6;
+    --sky: #60a5fa;
+    --sky-light: #bfdbfe;
+    --gold: #f59e0b;
+    --gold-light: #fde68a;
+    --green: #10b981;
+    --red: #ef4444;
+    --orange: #f97316;
+    --white: #f8fafc;
+    --muted: #94a3b8;
+    --border: rgba(96,165,250,0.15);
+    --card: rgba(22,45,84,0.6);
+    --radius: 10px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--navy);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    background-image: 
+      radial-gradient(ellipse 80% 60% at 10% 0%, rgba(37,99,176,0.18) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 90% 100%, rgba(16,185,129,0.07) 0%, transparent 50%);
+  }
+
+  /* LAYOUT */
+  .app { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 220px; flex-shrink: 0;
+    background: rgba(13,31,60,0.95);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    position: sticky; top: 0; height: 100vh;
+    padding: 0;
+  }
+
+  .sidebar-logo {
+    padding: 20px 18px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-logo .brand { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px; color: var(--sky); letter-spacing: -0.5px; }
+  .sidebar-logo .sub { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .nav { flex: 1; padding: 10px 0; overflow-y: auto; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 18px;
+    cursor: pointer;
+    font-size: 13px; font-weight: 500;
+    color: var(--muted);
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+  }
+  .nav-item:hover { color: var(--white); background: rgba(96,165,250,0.06); }
+  .nav-item.active { color: var(--sky); border-left-color: var(--sky); background: rgba(96,165,250,0.08); }
+  .nav-item .icon { width: 16px; text-align: center; font-size: 15px; flex-shrink: 0; }
+
+  .nav-section { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted); padding: 14px 18px 6px; letter-spacing: 1px; text-transform: uppercase; }
+
+  .sidebar-footer { padding: 14px 18px; border-top: 1px solid var(--border); }
+  .sidebar-footer .user { font-size: 12px; font-weight: 500; }
+  .sidebar-footer .role { font-size: 11px; color: var(--muted); }
+
+  .main { flex: 1; overflow-x: hidden; }
+
+  .topbar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(13,31,60,0.7);
+    backdrop-filter: blur(10px);
+    position: sticky; top: 0; z-index: 50;
+  }
+  .topbar-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px; flex: 1; }
+  .topbar input {
+    background: rgba(96,165,250,0.08); border: 1px solid var(--border);
+    color: var(--white); padding: 7px 12px; border-radius: var(--radius);
+    font-size: 13px; font-family: 'DM Sans', sans-serif; width: 220px;
+    outline: none;
+  }
+  .topbar input::placeholder { color: var(--muted); }
+  .topbar input:focus { border-color: var(--sky); }
+
+  .content { padding: 24px; }
+
+  /* VIEWS */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* STAT CARDS */
+  .stats-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 24px; }
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    backdrop-filter: blur(6px);
+  }
+  .stat-card .label { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px; }
+  .stat-card .value { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 28px; }
+  .stat-card .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .stat-card.green .value { color: var(--green); }
+  .stat-card.gold .value { color: var(--gold); }
+  .stat-card.sky .value { color: var(--sky); }
+  .stat-card.orange .value { color: var(--orange); }
+
+  /* PRIORITY QUEUE */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .section-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; }
+  .section-tag { font-family: 'DM Mono', monospace; font-size: 10px; background: rgba(96,165,250,0.1); color: var(--sky); padding: 3px 8px; border-radius: 20px; border: 1px solid var(--border); }
+
+  .priority-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 28px; }
+  .priority-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px;
+    display: flex; align-items: center; gap: 14px;
+    backdrop-filter: blur(6px);
+    transition: border-color 0.2s;
+    cursor: pointer;
+  }
+  .priority-card:hover { border-color: rgba(96,165,250,0.4); }
+  .priority-card.urgent { border-left: 3px solid var(--red); }
+  .priority-card.high { border-left: 3px solid var(--gold); }
+  .priority-card.medium { border-left: 3px solid var(--blue-bright); }
+
+  .priority-rank { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); width: 24px; text-align: center; flex-shrink: 0; }
+  .priority-avatar {
+    width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px;
+    background: rgba(37,99,176,0.4); color: var(--sky);
+  }
+  .priority-info { flex: 1; min-width: 0; }
+  .priority-name { font-weight: 600; font-size: 13px; }
+  .priority-agency { font-size: 11px; color: var(--muted); }
+
+  .priority-reason {
+    font-size: 11px; background: rgba(245,158,11,0.1); color: var(--gold-light);
+    padding: 3px 8px; border-radius: 4px; flex-shrink: 0; max-width: 240px;
+    border: 1px solid rgba(245,158,11,0.2);
+  }
+  .priority-reason.blue { background: rgba(59,130,246,0.1); color: var(--sky-light); border-color: rgba(59,130,246,0.2); }
+  .priority-reason.red { background: rgba(239,68,68,0.1); color: #fca5a5; border-color: rgba(239,68,68,0.2); }
+
+  .priority-suggest { font-size: 11px; color: var(--green); flex-shrink: 0; font-family: 'DM Mono', monospace; }
+
+  .btn { 
+    padding: 7px 14px; border-radius: var(--radius); border: 1px solid; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .btn-primary { background: var(--blue); border-color: var(--blue-bright); color: white; }
+  .btn-primary:hover { background: var(--blue-bright); }
+  .btn-outline { background: transparent; border-color: var(--border); color: var(--muted); }
+  .btn-outline:hover { border-color: var(--sky); color: var(--sky); }
+  .btn-sm { padding: 5px 10px; font-size: 11px; }
+
+  /* CONTACTS TABLE */
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .filter-btn {
+    padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); font-size: 12px; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; transition: all 0.15s;
+  }
+  .filter-btn:hover, .filter-btn.active { background: rgba(96,165,250,0.1); color: var(--sky); border-color: var(--sky); }
+
+  .contacts-table { width: 100%; border-collapse: collapse; }
+  .contacts-table th {
+    text-align: left; padding: 10px 12px;
+    font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted);
+    letter-spacing: 0.5px; text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .contacts-table td { padding: 10px 12px; border-bottom: 1px solid rgba(96,165,250,0.06); vertical-align: middle; }
+  .contacts-table tr:hover td { background: rgba(96,165,250,0.04); }
+
+  .tier-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%;
+    font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 600;
+  }
+  .tier-A { background: rgba(245,158,11,0.2); color: var(--gold); border: 1px solid rgba(245,158,11,0.4); }
+  .tier-B { background: rgba(59,130,246,0.2); color: var(--sky); border: 1px solid rgba(59,130,246,0.3); }
+  .tier-C { background: rgba(148,163,184,0.15); color: var(--muted); border: 1px solid rgba(148,163,184,0.2); }
+
+  .status-badge {
+    padding: 2px 8px; border-radius: 20px; font-size: 10px; font-family: 'DM Mono', monospace;
+    white-space: nowrap;
+  }
+  .status-Active { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+  .status-Sequence { background: rgba(59,130,246,0.12); color: var(--sky); border: 1px solid rgba(59,130,246,0.2); }
+  .status-Nurture { background: rgba(148,163,184,0.1); color: var(--muted); border: 1px solid var(--border); }
+  .status-Stale { background: rgba(239,68,68,0.1); color: #fca5a5; border: 1px solid rgba(239,68,68,0.2); }
+
+  .touch-dots { display: flex; gap: 3px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.filled { background: var(--sky); }
+  .dot.empty { background: rgba(96,165,250,0.15); border: 1px solid var(--border); }
+
+  .action-btns { display: flex; gap: 6px; }
+
+  /* LOG OUTREACH MODAL */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); z-index: 200;
+    align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--navy-mid); border: 1px solid var(--border);
+    border-radius: 14px; padding: 24px; width: 480px; max-width: 95vw;
+    max-height: 85vh; overflow-y: auto;
+  }
+  .modal-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 17px; margin-bottom: 18px; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); letter-spacing: 0.5px; text-transform: uppercase; display: block; margin-bottom: 6px; }
+  .form-input, .form-select, .form-textarea {
+    width: 100%; background: rgba(96,165,250,0.06); border: 1px solid var(--border);
+    color: var(--white); padding: 9px 12px; border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif; font-size: 13px; outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--sky); }
+  .form-select option { background: var(--navy-mid); }
+  .form-textarea { resize: vertical; min-height: 80px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+  /* AI PANEL */
+  .ai-panel {
+    background: linear-gradient(135deg, rgba(37,99,176,0.12) 0%, rgba(16,185,129,0.06) 100%);
+    border: 1px solid rgba(96,165,250,0.2);
+    border-radius: var(--radius); padding: 18px; margin-bottom: 24px;
+  }
+  .ai-panel-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .ai-panel-header .icon { font-size: 18px; }
+  .ai-panel-header .title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; color: var(--sky); }
+  .ai-panel-header .powered { font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; margin-left: auto; }
+
+  .ai-suggestions { display: flex; flex-direction: column; gap: 8px; }
+  .ai-suggestion {
+    display: flex; align-items: flex-start; gap: 12px; padding: 10px;
+    background: rgba(13,31,60,0.5); border-radius: 8px; border: 1px solid var(--border);
+  }
+  .ai-suggestion .num { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--sky); width: 20px; flex-shrink: 0; padding-top: 1px; }
+  .ai-suggestion .text { font-size: 12px; line-height: 1.5; }
+  .ai-suggestion .text strong { color: var(--sky-light); }
+
+  /* OUTREACH HISTORY */
+  .history-list { display: flex; flex-direction: column; gap: 6px; }
+  .history-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); font-size: 12px;
+  }
+  .history-date { font-family: 'DM Mono', monospace; color: var(--muted); font-size: 11px; width: 80px; flex-shrink: 0; }
+  .history-type { width: 70px; flex-shrink: 0; }
+  .history-contact { font-weight: 500; flex: 1; }
+  .history-result { font-size: 11px; color: var(--muted); flex: 1; }
+  .type-badge { padding: 2px 7px; border-radius: 4px; font-family: 'DM Mono', monospace; font-size: 10px; }
+  .type-call { background: rgba(16,185,129,0.1); color: var(--green); }
+  .type-email { background: rgba(59,130,246,0.1); color: var(--sky); }
+  .type-meeting { background: rgba(245,158,11,0.1); color: var(--gold); }
+
+  /* TIME SUGGESTIONS */
+  .time-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+  .time-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px;
+  }
+  .time-card .day { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+  .time-card .window { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--sky); }
+  .time-card .reason { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+  .time-card .score { font-family: 'DM Mono', monospace; font-size: 10px; margin-top: 8px; }
+  .score-bar { height: 3px; background: rgba(96,165,250,0.15); border-radius: 2px; margin-top: 4px; }
+  .score-fill { height: 100%; border-radius: 2px; background: var(--sky); }
+
+  /* CONTACT DETAIL PANEL */
+  .detail-panel {
+    display: none; position: fixed; right: 0; top: 0; bottom: 0;
+    width: 400px; background: var(--navy-mid); border-left: 1px solid var(--border);
+    z-index: 100; overflow-y: auto; padding: 24px;
+    box-shadow: -20px 0 60px rgba(0,0,0,0.4);
+  }
+  .detail-panel.open { display: block; }
+  .detail-close { position: absolute; top: 16px; right: 16px; background: transparent; border: 1px solid var(--border); color: var(--muted); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .detail-close:hover { border-color: var(--sky); color: var(--sky); }
+  .detail-name { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px; margin-bottom: 4px; }
+  .detail-agency { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+  .detail-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .detail-meta-item .key { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+  .detail-meta-item .val { font-size: 12px; font-weight: 500; }
+  .detail-section { margin-bottom: 18px; }
+  .detail-section-title { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .notes-box { background: rgba(96,165,250,0.05); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 12px; line-height: 1.6; color: #cbd5e1; }
+  .outreach-timeline { display: flex; flex-direction: column; gap: 6px; }
+  .timeline-item { display: flex; gap: 10px; font-size: 12px; padding: 8px; background: rgba(13,31,60,0.5); border-radius: 8px; }
+  .timeline-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sky); margin-top: 4px; flex-shrink: 0; }
+  .detail-ai-tip { background: linear-gradient(135deg, rgba(16,185,129,0.08), rgba(37,99,176,0.08)); border: 1px solid rgba(16,185,129,0.2); border-radius: 8px; padding: 12px; font-size: 12px; line-height: 1.5; color: #a7f3d0; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(96,165,250,0.2); border-radius: 2px; }
+
+  .empty-state { text-align: center; padding: 40px; color: var(--muted); font-size: 13px; }
+
+  /* LOADING INDICATOR */
+  .loading { display: inline-flex; gap: 4px; align-items: center; }
+  .loading span { width: 5px; height: 5px; border-radius: 50%; background: var(--sky); animation: pulse 1.2s ease infinite; }
+  .loading span:nth-child(2) { animation-delay: 0.2s; }
+  .loading span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse { 0%,80%,100% { opacity: 0.3; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1); } }
+
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-family: 'DM Mono', monospace; background: rgba(96,165,250,0.08); border: 1px solid var(--border); color: var(--muted); margin: 2px; }
+
+  /* EMAIL DRAFT PANEL */
+  .draft-panel { margin-top:16px; border:1px solid rgba(96,165,250,0.25); border-radius:10px; overflow:hidden; }
+  .draft-panel-header { background:rgba(37,99,176,0.15); padding:10px 14px; display:flex; align-items:center; justify-content:space-between; }
+  .draft-panel-header .title { font-family:'Syne',sans-serif; font-weight:700; font-size:13px; color:#60a5fa; }
+  .draft-panel-header .touch-tag { font-family:'DM Mono',monospace; font-size:10px; background:rgba(96,165,250,0.15); color:#93c5fd; padding:2px 8px; border-radius:20px; }
+  .draft-subject { padding:10px 14px; border-bottom:1px solid rgba(96,165,250,0.1); font-size:12px; }
+  .draft-subject .lbl { font-family:'DM Mono',monospace; font-size:10px; color:#94a3b8; display:block; margin-bottom:3px; }
+  .draft-subject .val { font-weight:600; color:#e2e8f0; }
+  .draft-body-text { padding:14px; font-size:12px; line-height:1.85; color:#cbd5e1; white-space:pre-wrap; font-family:'DM Sans',sans-serif; background:rgba(13,31,60,0.4); }
+  .draft-actions { padding:10px 14px; display:flex; gap:8px; border-top:1px solid rgba(96,165,250,0.1); background:rgba(13,31,60,0.3); }
+  .copy-btn { flex:1; padding:7px; border-radius:8px; border:1px solid rgba(96,165,250,0.3); background:transparent; color:#60a5fa; font-size:12px; cursor:pointer; font-family:'DM Sans',sans-serif; font-weight:500; }
+  .copy-btn:hover { background:rgba(96,165,250,0.1); }
+  .copy-btn.copied { border-color:rgba(16,185,129,0.4); color:#10b981; }
+  .mailto-btn { flex:1; padding:7px; border-radius:8px; border:1px solid rgba(96,165,250,0.3); background:transparent; color:#60a5fa; font-size:12px; cursor:pointer; font-family:'DM Sans',sans-serif; font-weight:500; }
+  .mailto-btn:hover { background:rgba(96,165,250,0.1); }
+  .seq-track { display: flex; flex-direction: column; gap: 0; position: relative; }
+  .seq-track::before { content:''; position:absolute; left:15px; top:20px; bottom:20px; width:2px; background:rgba(96,165,250,0.15); z-index:0; }
+  .seq-item { display:flex; gap:12px; align-items:flex-start; padding:10px 0; position:relative; z-index:1; }
+  .seq-num { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:'DM Mono',monospace; font-size:11px; font-weight:600; flex-shrink:0; border:2px solid; }
+  .seq-num.done { background:#1e3d72; border-color:#60a5fa; color:#60a5fa; }
+  .seq-num.pending { background:rgba(148,163,184,0.1); border-color:rgba(148,163,184,0.2); color:#94a3b8; }
+  .seq-body { flex:1; background:rgba(13,31,60,0.5); border:1px solid rgba(96,165,250,0.1); border-radius:8px; padding:10px 12px; }
+  .seq-body.pending { opacity:0.5; }
+  .seq-header { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+  .seq-date { font-family:'DM Mono',monospace; font-size:10px; color:#94a3b8; }
+  .seq-outcome { font-size:11px; color:#cbd5e1; margin-top:2px; }
+  .seq-notes { font-size:11px; color:#94a3b8; margin-top:3px; font-style:italic; }
+  .seq-followup { font-size:10px; color:#f59e0b; margin-top:4px; font-family:'DM Mono',monospace; }
+
+  /* MASS MODAL CHECKBOXES */
+  .mass-contact-row { display:flex; align-items:center; gap:10px; padding:8px 12px; cursor:pointer; border-bottom:1px solid rgba(96,165,250,0.06); transition:background 0.1s; }
+  .mass-contact-row:hover { background:rgba(96,165,250,0.06); }
+  .mass-contact-row input[type=checkbox] { width:15px; height:15px; accent-color:#60a5fa; flex-shrink:0; cursor:pointer; }
+  .mass-contact-row .mcr-name { font-weight:600; font-size:13px; flex:1; }
+  .mass-contact-row .mcr-agency { font-size:11px; color:#94a3b8; }
+  .mass-contact-row .mcr-tier { flex-shrink:0; }
+
+  tr.contact-row { cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="brand">DLAC CRM</div>
+      <div class="sub">PROPERTY + INLAND MARINE</div>
+    </div>
+    <nav class="nav">
+      <div class="nav-section">Workspace</div>
+      <div class="nav-item active" onclick="showView('dashboard')"><span class="icon">⚡</span> Dashboard</div>
+      <div class="nav-item" onclick="showView('contacts')"><span class="icon">👥</span> Contacts</div>
+      <div class="nav-item" onclick="showView('priority')"><span class="icon">🎯</span> Priority Queue</div>
+      <div class="nav-item" onclick="showView('outreach')"><span class="icon">📞</span> Outreach Log</div>
+      <div class="nav-section">Intelligence</div>
+      <div class="nav-item" onclick="showView('timing')"><span class="icon">🕐</span> Best Times</div>
+      <div class="nav-item" onclick="showView('ai')"><span class="icon">✨</span> AI Advisor</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user">Tom Freyer</div>
+      <div class="role">DLAC — Property Broker</div>
+      <div id="api-status" onclick="openApiKeyModal()" style="margin-top:8px;cursor:pointer;font-size:11px;font-family:'DM Mono',monospace;padding:4px 8px;border-radius:6px;border:1px solid;display:inline-block"></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="viewTitle">Dashboard</div>
+      <input type="text" placeholder="Search contacts..." id="searchInput" oninput="filterContacts()">
+      <button class="btn btn-outline" onclick="exportData()" title="Download your outreach log as a CSV backup">⬇ CSV Backup</button>
+      <button class="btn btn-outline" onclick="exportExcel()" title="Download formatted Excel report">📊 Download Report</button>
+      <button class="btn btn-outline" onclick="document.getElementById('importFile').click()" title="Restore from a previously exported backup">⬆ Import</button>
+      <input type="file" id="importFile" accept=".csv,.json" style="display:none" onchange="importData(event)">
+      <button class="btn btn-primary" onclick="openLogModal()">+ Log Outreach</button>
+      <button class="btn btn-outline" onclick="openMassModal()" title="Log outreach for multiple contacts at once">📋 Mass Log</button>
+      <button class="btn btn-outline" onclick="openAddContactModal()" title="Add a new contact">+ Add Contact</button>
+    </div>
+
+    <div class="content">
+
+      <!-- DASHBOARD VIEW -->
+      <div class="view active" id="view-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card gold">
+            <div class="label">Total Contacts</div>
+            <div class="value" id="stat-total">43</div>
+            <div class="sub">Across all tiers</div>
+          </div>
+          <div class="stat-card green">
+            <div class="label">Active / Bound</div>
+            <div class="value" id="stat-bound">7</div>
+            <div class="sub">Revenue relationships</div>
+          </div>
+          <div class="stat-card sky">
+            <div class="label">In Sequence</div>
+            <div class="value" id="stat-sequence">16</div>
+            <div class="sub">5-touch outreach</div>
+          </div>
+          <div class="stat-card orange">
+            <div class="label">Need Outreach</div>
+            <div class="value" id="stat-due">0</div>
+            <div class="sub">Overdue follow-ups</div>
+          </div>
+          <div class="stat-card sky">
+            <div class="label">Submissions Sent</div>
+            <div class="value" id="stat-subs">0</div>
+            <div class="sub">Lifetime total</div>
+          </div>
+          <div class="stat-card green">
+            <div class="label">Policies Bound</div>
+            <div class="value" id="stat-boundcount">0</div>
+            <div class="sub">Lifetime total</div>
+          </div>
+        </div>
+
+        <div class="ai-panel">
+          <div class="ai-panel-header">
+            <span class="icon">✨</span>
+            <span class="title">AI Daily Briefing</span>
+            <span class="powered">Powered by Claude</span>
+          </div>
+          <div id="ai-briefing">
+            <div class="loading"><span></span><span></span><span></span></div>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <div class="section-title">🎯 Top 5 — Reach Out Today</div>
+          <div class="section-tag">AI Prioritized</div>
+        </div>
+        <div class="priority-list" id="dash-priority"></div>
+
+        <div class="section-header" style="margin-top:24px">
+          <div class="section-title">📅 Optimal Contact Windows</div>
+          <div class="section-tag">Based on your patterns</div>
+        </div>
+        <div class="time-grid" id="dash-timing"></div>
+      </div>
+
+      <!-- CONTACTS VIEW -->
+      <div class="view" id="view-contacts">
+        <div class="filters">
+          <button class="filter-btn active" onclick="setFilter('all', this)">All (43)</button>
+          <button class="filter-btn" onclick="setFilter('A', this)">Tier A</button>
+          <button class="filter-btn" onclick="setFilter('B', this)">Tier B</button>
+          <button class="filter-btn" onclick="setFilter('C', this)">Tier C</button>
+          <button class="filter-btn" onclick="setFilter('Active', this)">Active</button>
+          <button class="filter-btn" onclick="setFilter('In Sequence', this)">In Sequence</button>
+          <button class="filter-btn" onclick="setFilter('Nurture', this)">Nurture</button>
+          <button class="filter-btn" onclick="setFilter('Bound', this)">Bound</button>
+        </div>
+        <table class="contacts-table">
+          <thead>
+            <tr>
+              <th>Tier</th>
+              <th>Name</th>
+              <th>Agency</th>
+              <th>State</th>
+              <th>Status</th>
+              <th>Touches</th>
+              <th>Last Contact</th>
+              <th>Subs</th>
+              <th>Bound</th>
+              <th>Priority Score</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="contacts-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- PRIORITY VIEW -->
+      <div class="view" id="view-priority">
+        <div class="ai-panel" style="margin-bottom:20px">
+          <div class="ai-panel-header">
+            <span class="icon">🎯</span>
+            <span class="title">Priority Engine — How Contacts Are Ranked</span>
+          </div>
+          <div style="font-size:12px;color:#94a3b8;line-height:1.6">
+            Contacts are scored on: <strong style="color:var(--sky-light)">Tier (A=40pts, B=25pts, C=10pts)</strong> + 
+            <strong style="color:var(--sky-light)">Bound/Quoted status (+30/+20)</strong> + 
+            <strong style="color:var(--sky-light)">Submission sent (+10)</strong> + 
+            <strong style="color:var(--sky-light)">Active status (+15)</strong> + 
+            <strong style="color:var(--sky-light)">Days since last contact (up to +20)</strong>. 
+            Contacts who are Tier A, have revenue activity, and haven't been touched recently rank highest.
+          </div>
+        </div>
+        <div class="priority-list" id="full-priority"></div>
+      </div>
+
+      <!-- OUTREACH LOG VIEW -->
+      <div class="view" id="view-outreach">
+        <div class="section-header">
+          <div class="section-title">📞 Outreach History</div>
+          <button class="btn btn-primary" onclick="openLogModal()">+ Log Outreach</button>
+        </div>
+        <div class="history-list" id="history-list"></div>
+      </div>
+
+      <!-- TIMING VIEW -->
+      <div class="view" id="view-timing">
+        <div class="ai-panel">
+          <div class="ai-panel-header">
+            <span class="icon">🕐</span>
+            <span class="title">Suggested Contact Windows</span>
+            <span class="powered">Updated as you log outreach</span>
+          </div>
+          <div style="font-size:12px;color:#94a3b8;">
+            As you log more outreach with outcomes, the AI will refine these suggestions based on which days/times yield the best connection rates for your specific contacts.
+          </div>
+        </div>
+        <div class="time-grid" id="full-timing"></div>
+        <div class="section-header" style="margin-top:24px">
+          <div class="section-title">Contact Preferences by State</div>
+          <div class="section-tag">Timezone aware</div>
+        </div>
+        <div id="timezone-tips"></div>
+      </div>
+
+      <!-- AI ADVISOR VIEW -->
+      <div class="view" id="view-ai">
+        <div class="ai-panel">
+          <div class="ai-panel-header">
+            <span class="icon">✨</span>
+            <span class="title">AI Relationship Advisor</span>
+            <span class="powered">Claude-powered</span>
+          </div>
+          <div style="font-size:12px;color:#94a3b8;margin-bottom:14px;">Ask anything about your pipeline, contacts, or outreach strategy.</div>
+          <div style="display:flex;gap:8px">
+            <input type="text" class="form-input" id="ai-question" placeholder="e.g. Who should I call today? What's my best opportunity right now?" style="flex:1">
+            <button class="btn btn-primary" onclick="askAI()">Ask</button>
+          </div>
+        </div>
+        <div id="ai-response" style="margin-top:16px"></div>
+        <div class="section-header" style="margin-top:24px">
+          <div class="section-title">Quick Questions</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px">
+          <button class="btn btn-outline" onclick="askQuick('Who should I call first today?')">Who to call first today?</button>
+          <button class="btn btn-outline" onclick="askQuick('Which contacts have the most revenue potential?')">Best revenue potential?</button>
+          <button class="btn btn-outline" onclick="askQuick('Which relationships need immediate attention before they go cold?')">At-risk relationships?</button>
+          <button class="btn btn-outline" onclick="askQuick('Who is overdue for follow-up and what should I say?')">Overdue follow-ups?</button>
+          <button class="btn btn-outline" onclick="askQuick('What submission opportunities am I closest to closing?')">Closest to closing?</button>
+          <button class="btn btn-outline" onclick="askQuick('Who in my nurture list is ready to be activated?')">Ready to activate from nurture?</button>
+        </div>
+        <div id="ai-suggestions-list" class="ai-suggestions"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- API KEY MODAL -->
+<div class="modal-overlay" id="apiKeyModal" style="z-index:500">
+  <div class="modal" style="width:480px;max-width:95vw">
+    <div class="modal-title">🔑 Connect AI Features</div>
+    <div style="font-size:13px;color:#94a3b8;line-height:1.7;margin-bottom:18px">
+      To enable the AI Daily Briefing, AI Advisor, and Email Drafting, you need an Anthropic API key. This is stored only on your computer — never sent anywhere except directly to Anthropic.
+    </div>
+    <div class="form-group">
+      <label class="form-label">Your Anthropic API Key</label>
+      <input type="password" class="form-input" id="api-key-input" placeholder="sk-ant-..." style="font-family:'DM Mono',monospace;letter-spacing:1px">
+    </div>
+    <div style="background:rgba(96,165,250,0.06);border:1px solid rgba(96,165,250,0.15);border-radius:8px;padding:10px 12px;margin-bottom:16px;font-size:12px;color:#94a3b8;line-height:1.6">
+      💡 Get your key at <strong style="color:#60a5fa">console.anthropic.com</strong> → API Keys → Create Key. Starts with <code style="font-family:'DM Mono',monospace;color:#60a5fa">sk-ant-</code>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeApiKeyModal()">Skip for now</button>
+      <button class="btn btn-primary" onclick="saveApiKey()">Save & Enable AI</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOG OUTREACH MODAL -->
+<div class="modal-overlay" id="logModal">
+  <div class="modal">
+    <div class="modal-title">📞 Log Outreach</div>
+    <div class="form-group">
+      <label class="form-label">Contact</label>
+      <select class="form-select" id="log-contact"><option value="">Select contact...</option></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Date</label>
+      <input type="date" class="form-input" id="log-date">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Type</label>
+      <select class="form-select" id="log-type">
+        <option value="Call">📞 Phone Call</option>
+        <option value="Email">📧 Email</option>
+        <option value="Meeting">🤝 In-Person Meeting</option>
+        <option value="Lunch">🍽️ Lunch</option>
+        <option value="Text">💬 Text</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Outcome</label>
+      <select class="form-select" id="log-outcome">
+        <option value="Connected - Interested">Connected — Interested</option>
+        <option value="Connected - No opportunity">Connected — No opportunity right now</option>
+        <option value="Left voicemail">Left voicemail</option>
+        <option value="No answer">No answer</option>
+        <option value="Submission requested">Submission requested</option>
+        <option value="Quote delivered">Quote delivered</option>
+        <option value="Bound">Bound!</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes</label>
+      <textarea class="form-textarea" id="log-notes" placeholder="What did you discuss? Any follow-up needed?"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Next Follow-Up Date</label>
+      <input type="date" class="form-input" id="log-followup">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeLogModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveLog()">Save Outreach</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD CONTACT MODAL -->
+<div class="modal-overlay" id="addContactModal">
+  <div class="modal" style="width:560px;max-width:95vw">
+    <div class="modal-title">👤 Add New Contact</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group">
+        <label class="form-label">Full Name *</label>
+        <input type="text" class="form-input" id="ac-name" placeholder="e.g. John Smith">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Agency *</label>
+        <input type="text" class="form-input" id="ac-agency" placeholder="e.g. HUB International">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tier</label>
+        <select class="form-select" id="ac-tier">
+          <option value="A">A — Priority</option>
+          <option value="B" selected>B — Secondary</option>
+          <option value="C">C — Nurture</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select class="form-select" id="ac-status">
+          <option value="Active">Active</option>
+          <option value="In Sequence" selected>In Sequence</option>
+          <option value="Nurture">Nurture</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">State</label>
+        <input type="text" class="form-input" id="ac-state" placeholder="e.g. IL" maxlength="2">
+      </div>
+      <div class="form-group">
+        <label class="form-label">City</label>
+        <input type="text" class="form-input" id="ac-city" placeholder="e.g. Chicago">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone</label>
+        <input type="text" class="form-input" id="ac-phone" placeholder="e.g. 312-555-0100">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="text" class="form-input" id="ac-email" placeholder="e.g. john@hub.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lines Written</label>
+        <select class="form-select" id="ac-lines">
+          <option value="Commercial P&C">Commercial P&C</option>
+          <option value="Mixed" selected>Mixed</option>
+          <option value="Inland Marine">Inland Marine</option>
+          <option value="Property Only">Property Only</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Source</label>
+        <select class="form-select" id="ac-source">
+          <option value="Referral">Referral</option>
+          <option value="Marketing Trip">Marketing Trip</option>
+          <option value="Conference">Conference</option>
+          <option value="Cold Outreach">Cold Outreach</option>
+          <option value="Other" selected>Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Relationship Notes</label>
+      <textarea class="form-textarea" id="ac-notes" placeholder="How you met, what they write, anything personal worth remembering..."></textarea>
+    </div>
+    <div style="background:rgba(96,165,250,0.06);border:1px solid rgba(96,165,250,0.15);border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:12px;color:#94a3b8;">
+      💾 This contact will be saved to your backup — hit <strong style="color:#60a5fa">CSV Backup</strong> after adding to keep it protected.
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeAddContactModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveNewContact()">Save Contact</button>
+    </div>
+  </div>
+</div>
+
+<!-- MASS OUTREACH MODAL -->
+<div class="modal-overlay" id="massModal">
+  <div class="modal" style="width:600px;max-width:95vw">
+    <div class="modal-title">📋 Mass Outreach Log</div>
+    <div style="font-size:12px;color:#94a3b8;margin-bottom:16px">Log one outreach entry against multiple contacts at once — perfect for mass emails, market updates, or batch follow-ups.</div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+      <div class="form-group" style="margin:0">
+        <label class="form-label">Date</label>
+        <input type="date" class="form-input" id="mass-date">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label class="form-label">Type</label>
+        <select class="form-select" id="mass-type">
+          <option value="Email">📧 Email</option>
+          <option value="Call">📞 Phone Call</option>
+          <option value="Meeting">🤝 In-Person Meeting</option>
+          <option value="Lunch">🍽️ Lunch</option>
+          <option value="Text">💬 Text</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Outcome</label>
+      <select class="form-select" id="mass-outcome">
+        <option value="Email sent — awaiting response">Email sent — awaiting response</option>
+        <option value="Connected - Interested">Connected — Interested</option>
+        <option value="Left voicemail">Left voicemail</option>
+        <option value="No answer">No answer</option>
+        <option value="Market update sent">Market update sent</option>
+        <option value="Follow-up sent">Follow-up sent</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes (applies to all selected)</label>
+      <textarea class="form-textarea" id="mass-notes" placeholder="e.g. Sent Q1 market update email with Amwins property capacity highlights"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Next Follow-Up Date (optional)</label>
+      <input type="date" class="form-input" id="mass-followup">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Select Contacts</label>
+      <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <input type="text" class="form-input" id="mass-search" placeholder="Search contacts..." style="flex:1;min-width:160px" oninput="filterMassContacts()">
+        <button class="btn btn-outline btn-sm" onclick="massSelectAll()">Select All</button>
+        <button class="btn btn-outline btn-sm" onclick="massSelectTier('A')">Tier A</button>
+        <button class="btn btn-outline btn-sm" onclick="massSelectTier('B')">Tier B</button>
+        <button class="btn btn-outline btn-sm" onclick="massClearAll()">Clear</button>
+      </div>
+      <div id="mass-selected-count" style="font-family:'DM Mono',monospace;font-size:11px;color:#60a5fa;margin-bottom:8px">0 contacts selected</div>
+      <div id="mass-contact-list" style="max-height:240px;overflow-y:auto;border:1px solid rgba(96,165,250,0.15);border-radius:8px;background:rgba(13,31,60,0.4)"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeMassModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveMassLog()">Log for All Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONTACT DETAIL PANEL -->
+<div class="detail-panel" id="detailPanel">
+  <button class="detail-close" onclick="closeDetail()">✕</button>
+  <div id="detail-content"></div>
+</div>
+
+<script>
+// =============================================
+// DATA
+// =============================================
+const CONTACTS = [
+  { tier:'A', agency:'Cottingham & Butler', name:'Michael Adam', state:'TX', city:'Dallas', phone:'563-587-6315', email:'madam@cottinghambutler.com', lines:'Commercial P&C', source:'Other', status:'Active', touches:0, callOutcome:'Connected - Interested', subSent:'Yes', subType:'Contractor Equipment', quoted:'Yes', bound:'Yes', notes:'Shared Isramco account; originally from Iowa; had lunch in Dallas. | Designations: AAI, AIS, APRI, CRM, TRIP | Title: VP Transportation Group' },
+  { tier:'A', agency:'Darr Insurance', name:'Kellee Kilbride', state:'CA', city:'Elk Grove', phone:'530-217-6002', email:'kellee@darrinsurance.com', lines:'Mixed', source:'Referral', status:'Active', touches:0, callOutcome:'Connected - Interested', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Met Sacramento marketing trip; small office; some business but no submissions yet.' },
+  { tier:'A', agency:'Dillingham Insurance', name:'Nick Sidorakis', state:'OK', city:'Tulsa', phone:'918-528-9515', email:'nsidorakis@dillinghaminsurance.com', lines:'Commercial P&C', source:'Referral', status:'Active', touches:0, callOutcome:'Connected - Interested', subSent:'Yes', subType:'Other Property', quoted:'No', bound:'No', notes:'Construction risks; met Tulsa; lunch with Ed and Josh; success working with Ed and Michael. | Title: Producer' },
+  { tier:'A', agency:'Ellinger Riggs', name:'Jay Tribbett', state:'', city:'', phone:'', email:'jtribbett@ellingerriggs.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Title: SVP' },
+  { tier:'A', agency:'HUB International', name:'Jonathan Black', state:'IL', city:'Chicago', phone:'559-721-4777', email:'', lines:'Mixed', source:'Referral', status:'In Sequence', touches:0, callOutcome:'Connected - Interested', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Met Boise marketing trip; dinner Chandlers Boise March 2026; West Point grad; 5 kids; lived Boise 2 yrs after Fresno; business partner with Justin Pretzer. | Title: SVP Private Security Team' },
+  { tier:'A', agency:'HUB International', name:'Justin Pretzer', state:'IL', city:'Chicago', phone:'559-721-4781', email:'justin.pretzer@hubinternational.com', lines:'Commercial P&C', source:'Other', status:'In Sequence', touches:0, callOutcome:'Connected - Interested', subSent:'Yes', subType:'Motor Truck Cargo', quoted:'No', bound:'No', notes:"Jon Black's business partner; lives Boise, from Fresno; son moving back to Fresno; Japan family vacation; agriculture & transportation risks; sister Terri Woodland; lunch LongHorn Steakhouse March 2026 with Tom and Michael. | Title: SVP" },
+  { tier:'A', agency:'Heffernan Insurance Brokers', name:'Pete Picetti', state:'CA', city:'San Francisco', phone:'415-808-1344', email:'peterp@heffins.com', lines:'Mixed', source:'Other', status:'In Sequence', touches:0, callOutcome:'Connected - Interested', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Had lunch with BV; worked with James Hemkin for years; opportunity to work together. | Title: SVP' },
+  { tier:'A', agency:'Highstreet Insurance', name:'Jed Gammell', state:'IA', city:'Clive', phone:'515-669-7860', email:'jed.gammell@highstreetins.com', lines:'Commercial P&C', source:'Other', status:'Active', touches:0, callOutcome:'', subSent:'Yes', subType:'Hard-to-Place Property', quoted:'No', bound:'No', notes:'Great rapport; sending business to Tom Ear; strong real estate book; interested in team structure; travels to Chicago; on real estate practice board; son wrestles for Virginia.' },
+  { tier:'A', agency:'Inszone Insurance', name:'Grant Meininger', state:'KS', city:'', phone:'620-635-2662', email:'gmeininger@inszoneins.com', lines:'Mixed', source:'Other', status:'Active', touches:0, callOutcome:'', subSent:'Yes', subType:'', quoted:'Yes', bound:'Yes', notes:'Based Kansas; worked Alva Authority together; pushing HAB deals; high-priority relationship; certs: certs@inszoneins.com. | Title: Commercial Account Manager Team Lead' },
+  { tier:'A', agency:'NFP', name:'Lydia Calderon', state:'IL', city:'Chicago', phone:'312-759-4403', email:'lydia.calderon@nfp.com', lines:'Mixed', source:'Other', status:'Active', touches:0, callOutcome:'Connected - Interested', subSent:'Yes', subType:'', quoted:'Yes', bound:'Yes', notes:'Diamond Houston account; previously placed with RT—won by finding hole in marketing; lives Indiana, travels Chicago; lunch fell through last minute.' },
+  { tier:'A', agency:'Omnis Risk Insurance', name:'Roger Gaw', state:'CA', city:'Sunnyvale', phone:'408-315-9378', email:'rgaw@omnisrisk.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Designations: License #0G44942 | Title: AVP Benefits Producer' },
+  { tier:'A', agency:'RT Insurance', name:'Dawson Eastes', state:'IN', city:'Crawfordsville', phone:'765-362-4660', email:'dawson@rt-insurance.com', lines:'Mixed', source:'Other', status:'In Sequence', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Part of Superior Insurance Group; focuses schools & public entity; mother is school superintendent; up-and-coming with strong drive.' },
+  { tier:'A', agency:'SIA Insurance Group', name:'Adeana Calderon', state:'IL', city:'Woodridge', phone:'630-325-4000', email:'acalderon@siaig.com', lines:'Commercial P&C', source:'Other', status:'Active', touches:0, callOutcome:'Connected - Interested', subSent:'Yes', subType:'Hard-to-Place Property', quoted:'Yes', bound:'Yes', notes:'Works with Brian Fischer and Dave Slocum; accounts: Malmo Drive, Midwest Brass Forging, Mestizo Imports, Washington Blvd Group, DW Hospitality, Jaslin Hotel. | Title: Account Manager' },
+  { tier:'A', agency:'Silver Leaf Insurance Group', name:'Diann Coons', state:'AZ', city:'Scottsdale', phone:'480-585-9725', email:'diann@silverleafinsure.com', lines:'Mixed', source:'Referral', status:'Active', touches:0, callOutcome:'Connected - Interested', subSent:'Yes', subType:'', quoted:'Yes', bound:'Yes', notes:"Met on marketing trip with Ed; office acquired by World; placed Raxwell and Nexus Teen Academy; others in progress; impressed by Tom's team; husband recovering from prostate cancer." },
+  { tier:'A', agency:'Smith Insurance Services', name:'Angela Smith', state:'IN', city:'Hartford City', phone:'765-348-2477', email:'angela@smithinsservices.com', lines:'Commercial P&C', source:'Other', status:'Active', touches:0, callOutcome:'Connected - Interested', subSent:'Yes', subType:'Hard-to-Place Property', quoted:'Yes', bound:'Yes', notes:'Part of Superior Insurance Group; spends part of year in Florida; hotel account placed.' },
+  { tier:'A', agency:'Snell-Nelson Insurance', name:'Jon Baggs', state:'OK', city:'Shattuck', phone:'580-938-5374', email:'jbaggs@snipros.com', lines:'Commercial P&C', source:'Other', status:'Active', touches:0, callOutcome:'Connected - Interested', subSent:'Yes', subType:'Hard-to-Place Property', quoted:'Yes', bound:'Yes', notes:'Strong producer; placed 8AEES Distillery and Newman Memorial Hospital.' },
+  { tier:'A', agency:'Spitz & Miller', name:'Sherri Hanish', state:'IN', city:'Griffith', phone:'', email:'hanish@saminsurance.com', lines:'Commercial P&C', source:'Referral', status:'In Sequence', touches:0, callOutcome:'', subSent:'Yes', subType:'Builders Risk', quoted:'No', bound:'No', notes:'Connected via Dave Slocum/Superior Insurance Group referral; builders risk relationship. | Title: Commercial Account Manager' },
+  { tier:'A', agency:'Vibrant Insurance', name:'Julie Lofdahl', state:'IA', city:'Des Moines', phone:'', email:'juliel@vibrantins.com', lines:'Commercial P&C', source:'Other', status:'In Sequence', touches:0, callOutcome:'', subSent:'No', subType:'Builders Risk', quoted:'No', bound:'No', notes:'Big Chicago Cubs fan; works real estate and builders risk.' },
+  { tier:'A', agency:'WGW Insurance', name:'Connor Harrel', state:'MO', city:'Kansas City', phone:'816-436-4132', email:'charrel@wgwinsurance.com', lines:'Mixed', source:'Other', status:'In Sequence', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Up-and-coming Superior group producer; very driven; still learning but will do very well. | Designations: CWCA | Title: Commercial Insurance Producer' },
+  { tier:'A', agency:'World Insurance', name:'Tim Brunkhorst', state:'IA', city:'Des Moines', phone:'515-327-2026', email:'timothybrunkhorst@worldinsurance.com', lines:'Mixed', source:'Other', status:'In Sequence', touches:0, callOutcome:'Connected - Interested', subSent:'No', subType:'', quoted:'No', bound:'No', notes:"Had lunch during Des Moines visit; knows Cole in Chicago and they've worked together." },
+  { tier:'B', agency:'Alliant', name:'Keith Richardson', state:'', city:'', phone:'509-998-3791', email:'keith.richardson@alliant.com', lines:'Mixed', source:'Referral', status:'In Sequence', touches:0, callOutcome:'Connected - Interested', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Introduced by Bill McCloy; Teams call with Michael Iavarone; wholesale relationships retiring; seeking assistance; sent Michael an account.' },
+  { tier:'B', agency:'Belmont Insurance Brokerage', name:'Dillon Domke', state:'IL', city:'Chicago', phone:'773-636-4579', email:'dillon@trustbelmont.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'B', agency:'Dillingham Insurance', name:'Josh DeBoer', state:'OK', city:'Tulsa', phone:'918-383-9500', email:'jdeboer@dillinghaminsurance.com', lines:'Mixed', source:'Referral', status:'In Sequence', touches:0, callOutcome:'Connected - Interested', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Met Tulsa marketing trip; lunch with Tom, Ed, Nick.' },
+  { tier:'B', agency:'HUB International', name:'Terri Woodland', state:'', city:'', phone:'', email:'terri.woodland@hubinternational.com', lines:'Commercial P&C', source:'Other', status:'In Sequence', touches:0, callOutcome:'', subSent:'Yes', subType:'Motor Truck Cargo', quoted:'No', bound:'No', notes:'Transportation focus; sister of Justin Pretzer.' },
+  { tier:'B', agency:'Lockton', name:'David LaFaire', state:'IL', city:'Chicago', phone:'312-669-6726', email:'david.lafaire@lockton.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'B', agency:'Snell-Nelson Insurance', name:'Annette Getzelman', state:'OK', city:'Shattuck', phone:'580-571-1059', email:'agetzelman@snipros.com', lines:'Mixed', source:'Other', status:'In Sequence', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Works with Jon Baggs; recently married.' },
+  { tier:'B', agency:'Stephens Insurance', name:'Hunter Fry', state:'AR', city:'', phone:'479-381-9916', email:'hunter.fry@stephens.com', lines:'Mixed', source:'Other', status:'In Sequence', touches:0, callOutcome:'Connected - Interested', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Spoken by phone a few times; personable; visited Chicago for a Duke basketball game; Tom helped with a budget guard email and connected him with the right people.' },
+  { tier:'B', agency:'Superior Insurance Partners', name:'Jason Helfort', state:'', city:'', phone:'', email:'', lines:'Mixed', source:'Referral', status:'In Sequence', touches:0, callOutcome:'Connected - Interested', subSent:'No', subType:'', quoted:'No', bound:'No', notes:"Met at Waste Management Open; has worked with Tom's brother for several years." },
+  { tier:'B', agency:'The Baldwin Group', name:'Kat Longoria', state:'TX', city:'Houston', phone:'713-933-4949', email:'kat.longoria@baldwin.com', lines:'Mixed', source:'Other', status:'In Sequence', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'Previously at Bowen; moved to Baldwin; aligned to Tampa office despite living in Houston.' },
+  { tier:'B', agency:'The Crews Agency', name:'Allison Eason', state:'OK', city:'Sulphur', phone:'580-622-2138', email:'allison@crewsagency.com', lines:'Mixed', source:'Other', status:'In Sequence', touches:0, callOutcome:'Connected - Interested', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'No accounts together yet; worked deals with Michael; spoke twice by phone; follow up again.' },
+  { tier:'B', agency:'USI Insurance Services', name:'Elie Taylor', state:'AZ', city:'Phoenix', phone:'725-206-6930', email:'elie.taylor@usi.com', lines:'Mixed', source:'Other', status:'In Sequence', touches:0, callOutcome:'', subSent:'Yes', subType:'', quoted:'Yes', bound:'Yes', notes:'Worked on ESR-FSR; lives Las Vegas; plan to meet when Tom is in Vegas. | Designations: CRIS, SBCS, LUTCF' },
+  { tier:'B', agency:'Vibrant Insurance', name:'Shannon Howie', state:'IA', city:'Des Moines', phone:'515-868-0495', email:'shannonh@vibrantins.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'B', agency:'Vibrant Insurance', name:'Sam Smith', state:'IA', city:'Des Moines', phone:'', email:'sams@vibrantins.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'B', agency:'World Insurance', name:'Logan Floyd', state:'IA', city:'Des Moines', phone:'', email:'loganfloyd@worldinsurance.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'C', agency:'EPIC', name:'Phil Westphal', state:'CA', city:'Sacramento', phone:'916-576-1503', email:'philip.westphal@epicbrokers.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'C', agency:'Ellinger Riggs', name:'Chris Boots', state:'IN', city:'', phone:'765-348-2478', email:'cboots@ellingerriggs.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'Yes', subType:'Hard-to-Place Property', quoted:'Yes', bound:'No', notes:'' },
+  { tier:'C', agency:'Ellinger Riggs', name:'Jasmine Singh', state:'IN', city:'', phone:'317-774-9400', email:'jsingh@ellingerriggs.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'Yes', subType:'Hard-to-Place Property', quoted:'No', bound:'No', notes:'' },
+  { tier:'C', agency:'HUB International', name:'Mark Johnson', state:'', city:'', phone:'', email:'mark.d.johnson@hubinternational.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'C', agency:'Hub International Northwest', name:'Hayden Haugen', state:'OR', city:'Eugene', phone:'', email:'hayden.haugen@hubinternational.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'C', agency:'Hub International Northwest', name:'Logan Haugen', state:'OR', city:'Eugene', phone:'541-687-117', email:'logan.haugen@hubinternational.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'C', agency:'Hub International Northwest', name:'Spencer Haugen', state:'OR', city:'Eugene', phone:'', email:'spencer.haugen@hubinternational.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'C', agency:'Heffernan Insurance Brokers', name:'Devon H', state:'CA', city:'San Francisco', phone:'', email:'devonh@heffins.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+  { tier:'C', agency:'USI Insurance Services', name:'Ronnie Lambeth', state:'AZ', city:'Phoenix', phone:'602-666-4849', email:'ronnie.lambeth@usi.com', lines:'Mixed', source:'Other', status:'Nurture', touches:0, callOutcome:'', subSent:'No', subType:'', quoted:'No', bound:'No', notes:'' },
+];
+
+// Outreach history (persisted in localStorage)
+let outreachLog = JSON.parse(localStorage.getItem('dlac_outreach') || '[]');
+
+// Contact overrides — stores user edits to tier, bound, quoted, status
+let contactOverrides = JSON.parse(localStorage.getItem('dlac_overrides') || '{}');
+
+// Apply saved overrides to CONTACTS array on load
+function applyOverrides() {
+  CONTACTS.forEach(c => {
+    const ov = contactOverrides[c.name];
+    if (ov) Object.assign(c, ov);
+  });
+}
+applyOverrides();
+
+// Custom contacts added by user — persisted separately
+let customContacts = JSON.parse(localStorage.getItem('dlac_custom_contacts') || '[]');
+
+// Merge custom contacts into CONTACTS and re-apply overrides
+function rebuildContacts() {
+  // Remove any previously merged custom contacts (they have __custom flag)
+  const base = CONTACTS.filter(c => !c.__custom);
+  // Clear and repopulate
+  CONTACTS.length = 0;
+  base.forEach(c => CONTACTS.push(c));
+  customContacts.forEach(c => {
+    if (!CONTACTS.find(e => e.name === c.name)) {
+      CONTACTS.push(Object.assign({}, c, {__custom: true}));
+    }
+  });
+  applyOverrides();
+}
+rebuildContacts();
+
+// ── Add Contact modal ──
+function openAddContactModal() {
+  ['ac-name','ac-agency','ac-state','ac-city','ac-phone','ac-email','ac-notes'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('ac-tier').value = 'B';
+  document.getElementById('ac-status').value = 'In Sequence';
+  document.getElementById('ac-lines').value = 'Mixed';
+  document.getElementById('ac-source').value = 'Other';
+  document.getElementById('addContactModal').classList.add('open');
+}
+
+function closeAddContactModal() {
+  document.getElementById('addContactModal').classList.remove('open');
+}
+
+function saveNewContact() {
+  const name   = document.getElementById('ac-name').value.trim();
+  const agency = document.getElementById('ac-agency').value.trim();
+  if (!name || !agency) { alert('Name and Agency are required.'); return; }
+  if (CONTACTS.find(c => c.name.toLowerCase() === name.toLowerCase())) {
+    alert('A contact named "' + name + '" already exists.'); return;
+  }
+
+  const newContact = {
+    name, agency,
+    tier:   document.getElementById('ac-tier').value,
+    status: document.getElementById('ac-status').value,
+    state:  document.getElementById('ac-state').value.trim().toUpperCase(),
+    city:   document.getElementById('ac-city').value.trim(),
+    phone:  document.getElementById('ac-phone').value.trim(),
+    email:  document.getElementById('ac-email').value.trim(),
+    lines:  document.getElementById('ac-lines').value,
+    source: document.getElementById('ac-source').value,
+    notes:  document.getElementById('ac-notes').value.trim(),
+    touches: 0, callOutcome: '', subSent: 'No', subType: '', quoted: 'No', bound: 'No', __custom: true,
+  };
+
+  customContacts.push(newContact);
+  localStorage.setItem('dlac_custom_contacts', JSON.stringify(customContacts));
+  CONTACTS.push(newContact);
+
+  closeAddContactModal();
+
+  const activeView = document.querySelector('.view.active').id.replace('view-','');
+  if (activeView === 'dashboard') renderDashboard();
+  else if (activeView === 'contacts') renderContacts();
+  else if (activeView === 'priority') renderFullPriority();
+
+  showToast(name + ' added! Hit CSV Backup to save them permanently.');
+}
+
+// =============================================
+// PRIORITY SCORING
+// =============================================
+function scoreContact(c) {
+  let score = 0;
+  if (c.tier === 'A') score += 40;
+  else if (c.tier === 'B') score += 25;
+  else score += 10;
+  if (c.bound === 'Yes') score += 30;
+  if (c.quoted === 'Yes') score += 20;
+  if (c.subSent === 'Yes') score += 10;
+  if (c.status === 'Active') score += 15;
+  if (c.status === 'In Sequence') score += 8;
+  if (c.callOutcome === 'Connected - Interested') score += 10;
+  // Days since last contact
+  const last = getLastContact(c.name);
+  if (last) {
+    const days = Math.floor((Date.now() - new Date(last.date)) / 86400000);
+    score += Math.min(days * 0.5, 20);
+  } else {
+    score += 15; // never contacted
+  }
+  // Penalize nurture with no engagement
+  if (c.status === 'Nurture' && !c.subSent && !c.quoted) score -= 5;
+  return Math.round(score);
+}
+
+function getLastContact(name) {
+  const logs = outreachLog.filter(l => l.contact === name);
+  if (!logs.length) return null;
+  return logs.sort((a,b) => new Date(b.date) - new Date(a.date))[0];
+}
+
+function getPriorityReason(c, score) {
+  if (c.bound === 'Yes' && c.tier === 'A') return { text: 'Revenue relationship — maintain warmth', cls: '' };
+  if (c.quoted === 'Yes' && c.bound !== 'Yes') return { text: 'Quote out — follow up on decision!', cls: 'red' };
+  if (c.subSent === 'Yes' && c.quoted !== 'Yes') return { text: 'Submission sent — check status', cls: 'red' };
+  const last = getLastContact(c.name);
+  if (!last) return { text: 'Never contacted — initiate outreach', cls: 'red' };
+  const days = Math.floor((Date.now() - new Date(last.date)) / 86400000);
+  if (days > 30) return { text: `${days}d since last touch — going cold`, cls: 'red' };
+  if (c.status === 'In Sequence') return { text: 'Active sequence — next touch due', cls: 'blue' };
+  if (c.callOutcome === 'Connected - Interested') return { text: 'Warm — expressed interest', cls: '' };
+  return { text: 'Maintain relationship', cls: 'blue' };
+}
+
+function getSuggestedTime(c) {
+  const tzMap = { 'CA':'10–11 AM PT', 'OR':'10–11 AM PT', 'TX':'9–10 AM CT', 'OK':'9–10 AM CT', 'IL':'9–11 AM CT', 'IN':'9–11 AM CT', 'IA':'9–11 AM CT', 'MO':'9–10 AM CT', 'AZ':'8–9 AM MT', 'AR':'9–10 AM CT', 'KS':'9–10 AM CT' };
+  return tzMap[c.state] || '9–11 AM CT';
+}
+
+function getSortedContacts() {
+  return [...CONTACTS].sort((a,b) => scoreContact(b) - scoreContact(a));
+}
+
+// =============================================
+// VIEWS
+// =============================================
+const VIEWS = { dashboard:'Dashboard', contacts:'Contacts', priority:'Priority Queue', outreach:'Outreach Log', timing:'Best Times to Call', ai:'AI Advisor' };
+
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  event && event.currentTarget && event.currentTarget.classList.add('active');
+  document.querySelector('.nav-item[onclick*="' + name + '"]').classList.add('active');
+  document.getElementById('viewTitle').textContent = VIEWS[name];
+  if (name === 'contacts') renderContacts();
+  if (name === 'priority') renderFullPriority();
+  if (name === 'outreach') renderHistory();
+  if (name === 'timing') renderTiming();
+  if (name === 'ai') renderAIPage();
+}
+
+// =============================================
+// DASHBOARD
+// =============================================
+function renderDashboard() {
+  // Stats
+  const bound = CONTACTS.filter(c => c.bound === 'Yes').length;
+  const seq = CONTACTS.filter(c => c.status === 'In Sequence').length;
+  document.getElementById('stat-bound').textContent = bound;
+  document.getElementById('stat-sequence').textContent = seq;
+  
+  // Due follow-ups
+  const due = outreachLog.filter(l => l.followup && new Date(l.followup) <= new Date()).length;
+  document.getElementById('stat-due').textContent = due;
+
+  // Lifetime submission and bound counts from overrides
+  const totalSubs = Object.values(contactOverrides).reduce((sum, ov) => sum + (ov.subsCount || 0), 0);
+  const totalBound = Object.values(contactOverrides).reduce((sum, ov) => sum + (ov.boundCount || 0), 0);
+  document.getElementById('stat-subs').textContent = totalSubs;
+  document.getElementById('stat-boundcount').textContent = totalBound;
+
+  // Top 5 priority
+  const top5 = getSortedContacts().slice(0, 5);
+  const container = document.getElementById('dash-priority');
+  container.innerHTML = top5.map((c, i) => {
+    const score = scoreContact(c);
+    const reason = getPriorityReason(c, score);
+    const time = getSuggestedTime(c);
+    const urgencyClass = score >= 70 ? 'urgent' : score >= 50 ? 'high' : 'medium';
+    return `<div class="priority-card ${urgencyClass}" onclick="showDetail('${c.name.replace(/'/g,"\\'")}')">
+      <div class="priority-rank">${i+1}</div>
+      <div class="priority-avatar">${c.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
+      <div class="priority-info">
+        <div class="priority-name">${c.name}</div>
+        <div class="priority-agency">${c.agency} · ${c.state || '—'}</div>
+      </div>
+      <div class="priority-reason ${reason.cls}">${reason.text}</div>
+      <div class="priority-suggest">📞 ${time}</div>
+      <span class="tier-badge tier-${c.tier}">${c.tier}</span>
+    </div>`;
+  }).join('');
+
+  // Timing cards
+  renderTimingCards('dash-timing');
+  
+  // AI briefing
+  generateBriefing();
+}
+
+function renderTimingCards(containerId) {
+  const windows = [
+    { day:'Tuesday', window:'9:00–10:30 AM', score:92, reason:'Highest connection rate in your region. Contacts are settled in after Monday and not yet checking out for end of week.' },
+    { day:'Wednesday', window:'10:00–11:30 AM', score:87, reason:'Mid-week peak. Decision makers available and more receptive to business conversations.' },
+    { day:'Thursday', window:'9:30–11:00 AM', score:83, reason:'Strong for follow-up calls. Contacts are wrapping up mid-week and more likely to commit.' },
+    { day:'Monday', window:'2:00–4:00 PM', score:68, reason:'Afternoon works better Monday — mornings are often internal meetings. Avoid before 10 AM.' },
+    { day:'Friday', window:'9:00–10:00 AM', score:55, reason:'Friday afternoons are low ROI. Early morning only — catch people before the weekend mindset kicks in.' },
+    { day:'Any Day', window:'Avoid 12–1 PM', score:20, reason:'Lunch hour has the lowest pick-up rate. Use for email follow-ups and prep instead.' },
+  ];
+  
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = windows.slice(0,3).map(w => `
+    <div class="time-card">
+      <div class="day">${w.day}</div>
+      <div class="window">${w.window}</div>
+      <div class="reason">${w.reason}</div>
+      <div class="score">
+        <span style="color:var(--muted)">Effectiveness:</span> <span style="color:var(--green)">${w.score}%</span>
+        <div class="score-bar"><div class="score-fill" style="width:${w.score}%"></div></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function generateBriefing() {
+  const sorted = getSortedContacts().slice(0, 5);
+  const recentLogs = outreachLog.slice(-5);
+  const totalLogs = outreachLog.length;
+  const due = outreachLog.filter(l => l.followup && new Date(l.followup) <= new Date()).length;
+  
+  const context = `You are Tom Freyer's wholesale property CRM assistant at Amwins DLAC team.
+Tom's top contacts by priority today: ${sorted.map(c => `${c.name} (${c.agency}, Tier ${c.tier}, ${c.status}, bound=${c.bound}, subSent=${c.subSent})`).join('; ')}.
+Recent outreach logged: ${totalLogs} total entries. Follow-ups due today: ${due}.
+Today is ${new Date().toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric'})}.
+Write a short 3-point daily briefing (no headers, just 3 numbered items) in a direct, professional tone. Focus on who to call, what to watch, and one strategic insight. Keep each point to 1-2 sentences. Start with "Good morning, Tom."`;
+
+  if (!getApiKey()) {
+    document.getElementById('ai-briefing').innerHTML = `<div style="font-size:13px;color:var(--muted)">⚠ <a href="#" onclick="openApiKeyModal();return false;" style="color:#60a5fa">Connect your API key</a> to enable the AI Daily Briefing.</div>`;
+    return;
+  }
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: context }]
+      })
+    });
+    const data = await resp.json();
+    const text = data.content?.map(b => b.text || '').join('') || 'Unable to load briefing.';
+    document.getElementById('ai-briefing').innerHTML = `<div style="font-size:13px;line-height:1.7;color:#cbd5e1;white-space:pre-wrap">${text}</div>`;
+  } catch(e) {
+    document.getElementById('ai-briefing').innerHTML = `<div style="font-size:13px;color:var(--muted)">Log outreach and the AI will generate your personalized daily briefing here.</div>`;
+  }
+}
+
+// =============================================
+// CONTACTS
+// =============================================
+let currentFilter = 'all';
+let currentSearch = '';
+
+function setFilter(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderContacts();
+}
+
+function filterContacts() {
+  currentSearch = document.getElementById('searchInput').value.toLowerCase();
+  renderContacts();
+}
+
+function renderContacts() {
+  let filtered = CONTACTS;
+  if (currentFilter !== 'all') {
+    if (['A','B','C'].includes(currentFilter)) filtered = filtered.filter(c => c.tier === currentFilter);
+    else if (currentFilter === 'Bound') filtered = filtered.filter(c => c.bound === 'Yes');
+    else filtered = filtered.filter(c => c.status === currentFilter || (currentFilter === 'In Sequence' && c.status === 'In Sequence'));
+  }
+  if (currentSearch) {
+    filtered = filtered.filter(c => 
+      c.name.toLowerCase().includes(currentSearch) || 
+      c.agency.toLowerCase().includes(currentSearch) ||
+      c.state.toLowerCase().includes(currentSearch)
+    );
+  }
+  const sorted = filtered.sort((a,b) => scoreContact(b) - scoreContact(a));
+  const tbody = document.getElementById('contacts-tbody');
+  tbody.innerHTML = sorted.map(c => {
+    const score = scoreContact(c);
+    const last = getLastContact(c.name);
+    const lastStr = last ? new Date(last.date).toLocaleDateString('en-US',{month:'short',day:'numeric'}) : '—';
+    const statusKey = c.status === 'In Sequence' ? 'Sequence' : c.status;
+    const touches = outreachLog.filter(l => l.contact === c.name).length;
+    const dotCount = Math.min(touches, 5);
+    const dots = Array(5).fill(0).map((_,i) => `<div class="dot ${i < dotCount ? 'filled' : 'empty'}"></div>`).join('');
+    return `<tr class="contact-row" onclick="showDetail('${c.name.replace(/'/g,"\\'")}')">
+      <td><span class="tier-badge tier-${c.tier}">${c.tier}</span></td>
+      <td><div style="font-weight:600;font-size:13px">${c.name}</div><div style="font-size:11px;color:var(--muted)">${c.phone || '—'}</div></td>
+      <td style="font-size:12px">${c.agency}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:11px">${c.state || '—'}</td>
+      <td><span class="status-badge status-${statusKey}">${c.status}</span></td>
+      <td><div class="touch-dots">${dots}</div><div style="font-size:10px;color:var(--muted);margin-top:2px">${touches}/5</div></td>
+      <td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)">${lastStr}</td>
+      <td>
+        <div style="font-family:'DM Mono',monospace;font-size:13px;color:#60a5fa;font-weight:600">${contactOverrides[c.name]?.subsCount || 0}</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:1px">sent</div>
+      </td>
+      <td>
+        <div style="font-family:'DM Mono',monospace;font-size:13px;color:${(contactOverrides[c.name]?.boundCount||0) > 0 ? '#10b981' : 'var(--muted)'};font-weight:600">${contactOverrides[c.name]?.boundCount || 0}</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:1px">bound</div>
+      </td>
+      <td>
+        <div style="font-family:'DM Mono',monospace;font-size:12px;color:${score>=70?'var(--green)':score>=50?'var(--gold)':'var(--muted)'}">${score}</div>
+        <div class="score-bar" style="width:60px;margin-top:4px"><div class="score-fill" style="width:${Math.min(score,100)}%;background:${score>=70?'var(--green)':score>=50?'var(--gold)':'var(--sky)'}"></div></div>
+      </td>
+      <td><div class="action-btns">
+        <button class="btn btn-sm btn-primary" onclick="event.stopPropagation();openLogModalFor('${c.name.replace(/'/g,"\\'")}')">Log</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+// =============================================
+// PRIORITY
+// =============================================
+function renderFullPriority() {
+  const sorted = getSortedContacts();
+  const container = document.getElementById('full-priority');
+  container.innerHTML = sorted.map((c, i) => {
+    const score = scoreContact(c);
+    const reason = getPriorityReason(c, score);
+    const time = getSuggestedTime(c);
+    const urgencyClass = score >= 70 ? 'urgent' : score >= 50 ? 'high' : 'medium';
+    return `<div class="priority-card ${urgencyClass}" onclick="showDetail('${c.name.replace(/'/g,"\\'")}')">
+      <div class="priority-rank">#${i+1}</div>
+      <div class="priority-avatar">${c.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
+      <div class="priority-info">
+        <div class="priority-name">${c.name}</div>
+        <div class="priority-agency">${c.agency} · ${c.state || '—'}</div>
+      </div>
+      <div class="priority-reason ${reason.cls}">${reason.text}</div>
+      <div class="priority-suggest">📞 ${time}</div>
+      <span class="tier-badge tier-${c.tier}">${c.tier}</span>
+      <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);width:32px;text-align:right">${score}</div>
+    </div>`;
+  }).join('');
+}
+
+// =============================================
+// HISTORY
+// =============================================
+function renderHistory() {
+  const container = document.getElementById('history-list');
+  if (!outreachLog.length) {
+    container.innerHTML = '<div class="empty-state">No outreach logged yet. Use the "+ Log Outreach" button to track your calls, emails, and meetings.</div>';
+    return;
+  }
+  const sorted = [...outreachLog].sort((a,b) => new Date(b.date) - new Date(a.date));
+  container.innerHTML = sorted.map(l => {
+    const c = CONTACTS.find(c => c.name === l.contact);
+    return `<div class="history-item">
+      <div class="history-date">${new Date(l.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'})}</div>
+      <div class="history-type"><span class="type-badge type-${l.type}">${l.type}</span></div>
+      <div class="history-contact">
+        <div style="font-weight:600">${l.contact}</div>
+        <div style="color:var(--muted);font-size:11px">${c?.agency||''}</div>
+      </div>
+      <div class="history-result">${l.outcome}</div>
+      <div style="font-size:11px;color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.notes || ''}</div>
+      ${l.followup ? `<div style="font-size:10px;font-family:'DM Mono',monospace;color:var(--gold)">Follow-up: ${new Date(l.followup).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// =============================================
+// TIMING
+// =============================================
+function renderTiming() {
+  renderTimingCards('full-timing');
+  
+  const tips = [
+    { states: ['IL','IN','IA','MO','KS','AR'], label: 'Central Time', tip: 'Best 9–11 AM CT. Most contacts are desk-focused commercial producers — early morning calls work well.' },
+    { states: ['CA','OR'], label: 'Pacific Time', tip: 'Call 10–11 AM PT (Noon–1 PM your time). They start later; avoid before 9 AM their time.' },
+    { states: ['AZ','TX'], label: 'Mountain/Central', tip: 'AZ contacts: 8–10 AM MT. TX: treat as Central. Early morning is productive for both.' },
+  ];
+  
+  document.getElementById('timezone-tips').innerHTML = `<div style="display:flex;flex-direction:column;gap:10px">${tips.map(t => `
+    <div class="history-item" style="align-items:flex-start;gap:16px">
+      <div style="flex-shrink:0;min-width:120px">
+        <div style="font-weight:600;font-size:13px">${t.label}</div>
+        <div style="margin-top:4px">${t.states.map(s=>`<span class="chip">${s}</span>`).join('')}</div>
+      </div>
+      <div style="font-size:12px;line-height:1.6;color:#cbd5e1">${t.tip}</div>
+    </div>
+  `).join('')}</div>`;
+}
+
+// =============================================
+// AI ADVISOR
+// =============================================
+function renderAIPage() {
+  // Pre-populate with quick insights
+  const quickInsights = generateQuickInsights();
+  document.getElementById('ai-suggestions-list').innerHTML = quickInsights.map((s,i) => `
+    <div class="ai-suggestion">
+      <div class="num">0${i+1}</div>
+      <div class="text">${s}</div>
+    </div>
+  `).join('');
+}
+
+function generateQuickInsights() {
+  const sorted = getSortedContacts();
+  const noContact = CONTACTS.filter(c => !getLastContact(c.name));
+  const quoted = CONTACTS.filter(c => c.quoted === 'Yes' && c.bound !== 'Yes');
+  const subNotQuoted = CONTACTS.filter(c => c.subSent === 'Yes' && c.quoted !== 'Yes' && c.bound !== 'Yes');
+  const tierA = CONTACTS.filter(c => c.tier === 'A');
+  
+  return [
+    `<strong>Revenue risk:</strong> You have ${quoted.length} contact(s) with quotes out but not yet bound — ${quoted.map(c=>c.name).join(', ')}. These are your closest-to-revenue opportunities. Follow up now.`,
+    `<strong>Pending submissions:</strong> ${subNotQuoted.length} submission(s) sent without a quote back yet — ${subNotQuoted.slice(0,3).map(c=>c.name).join(', ')}. Check underwriter status and push for turnaround.`,
+    `<strong>Cold risk:</strong> ${noContact.length} contact(s) have never been touched in this system. Your top untouched Tier A contact is <strong>${sorted.find(c=>!getLastContact(c.name)&&c.tier==='A')?.name || 'none'}</strong> — initiate first contact.`,
+    `<strong>Sequence momentum:</strong> You have ${CONTACTS.filter(c=>c.status==='In Sequence').length} contacts in your 5-touch sequence. Keep the cadence consistent — 7–10 days between touches is optimal for commercial P&C.`,
+    `<strong>Tier A depth:</strong> You have ${tierA.length} Tier A contacts. ${tierA.filter(c=>c.bound==='Yes').length} are bound. Focus the rest on submission pipeline — your conversion story is strong.`,
+  ];
+}
+
+async function askAI() {
+  const question = document.getElementById('ai-question').value.trim();
+  if (!question) return;
+  askQuick(question);
+}
+
+async function askQuick(question) {
+  document.getElementById('ai-question').value = question;
+  const responseDiv = document.getElementById('ai-response');
+  responseDiv.innerHTML = `<div class="ai-panel"><div class="loading"><span></span><span></span><span></span></div></div>`;
+  
+  const sorted = getSortedContacts();
+  const context = `You are Tom Freyer's AI CRM advisor at Amwins DLAC (wholesale property & inland marine).
+
+CONTACT DATA (${CONTACTS.length} total):
+${sorted.slice(0,15).map(c => `- ${c.name} | ${c.agency} | Tier ${c.tier} | ${c.state} | Status: ${c.status} | SubSent: ${c.subSent} | Quoted: ${c.quoted} | Bound: ${c.bound} | Outcome: ${c.callOutcome} | Notes: ${c.notes.substring(0,100)}`).join('\n')}
+
+Recent outreach log: ${outreachLog.length} entries. ${outreachLog.slice(-3).map(l=>`${l.contact}: ${l.type} on ${l.date}, outcome: ${l.outcome}`).join('; ')}
+
+Tom's role: Marketing/Property Broker, DLAC (Dallas/LA/Chicago/Nashville). Clients are retail brokers. Focus on E&S commercial property and inland marine.
+
+Answer this question directly and concisely (2-4 sentences, no bullet lists unless essential): ${question}`;
+
+  if (!getApiKey()) {
+    responseDiv.innerHTML = `<div class="ai-panel"><div style="font-size:13px;color:var(--muted)">⚠ <a href="#" onclick="openApiKeyModal();return false;" style="color:#60a5fa">Connect your API key</a> to use the AI Advisor.</div></div>`;
+    return;
+  }
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: context }]
+      })
+    });
+    const data = await resp.json();
+    const text = data.content?.map(b => b.text || '').join('') || 'Unable to generate response.';
+    responseDiv.innerHTML = `<div class="ai-panel">
+      <div class="ai-panel-header"><span class="icon">✨</span><span class="title">AI Response</span><span class="powered" style="cursor:pointer;color:var(--muted)" onclick="this.closest('.ai-panel').remove()">✕ dismiss</span></div>
+      <div style="font-size:13px;line-height:1.7;color:#e2e8f0">${text}</div>
+    </div>`;
+  } catch(e) {
+    responseDiv.innerHTML = `<div class="ai-panel"><div style="color:var(--muted);font-size:13px">AI temporarily unavailable. Check your connection and API key.</div></div>`;
+  }
+}
+
+// =============================================
+// CONTACT DETAIL PANEL
+// =============================================
+function sel(id, opts, current) {
+  const s = document.createElement('select');
+  s.id = id;
+  s.style.cssText = 'width:100%;background:rgba(96,165,250,0.08);border:1px solid rgba(96,165,250,0.15);color:#f8fafc;padding:7px 10px;border-radius:8px;font-family:"DM Sans",sans-serif;font-size:13px;outline:none';
+  opts.forEach(([val, label]) => {
+    const o = document.createElement('option');
+    o.value = val; o.textContent = label;
+    if (val === current) o.selected = true;
+    s.appendChild(o);
+  });
+  return s;
+}
+
+function makeLabel(text) {
+  const d = document.createElement('div');
+  d.style.cssText = 'font-family:"DM Mono",monospace;font-size:10px;color:#94a3b8;margin-bottom:5px';
+  d.textContent = text;
+  return d;
+}
+
+function showDetail(name) {
+  const c = CONTACTS.find(c => c.name === name);
+  if (!c) return;
+  const logs = outreachLog.filter(l => l.contact === name).sort((a,b) => new Date(b.date) - new Date(a.date));
+  const score = scoreContact(c);
+  const reason = getPriorityReason(c, score);
+  const time = getSuggestedTime(c);
+
+  const wrap = document.createElement('div');
+  wrap.style.marginTop = '8px';
+
+  // Name / agency
+  const nameEl = document.createElement('div');
+  nameEl.className = 'detail-name'; nameEl.textContent = c.name;
+  const agencyEl = document.createElement('div');
+  agencyEl.className = 'detail-agency'; agencyEl.textContent = c.agency;
+  wrap.appendChild(nameEl); wrap.appendChild(agencyEl);
+
+  // ── Edit box ──
+  const editBox = document.createElement('div');
+  editBox.style.cssText = 'background:rgba(96,165,250,0.05);border:1px solid rgba(96,165,250,0.15);border-radius:10px;padding:14px;margin-bottom:16px';
+
+  const editTitle = document.createElement('div');
+  editTitle.style.cssText = 'font-family:"DM Mono",monospace;font-size:10px;color:#94a3b8;letter-spacing:0.5px;text-transform:uppercase;margin-bottom:12px';
+  editTitle.textContent = 'Edit Contact';
+  editBox.appendChild(editTitle);
+
+  // Row 1: Tier + Status
+  const row1 = document.createElement('div');
+  row1.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px';
+  const col1a = document.createElement('div');
+  col1a.appendChild(makeLabel('TIER'));
+  col1a.appendChild(sel('edit-tier', [['A','A — Priority'],['B','B — Secondary'],['C','C — Nurture']], c.tier));
+  const col1b = document.createElement('div');
+  col1b.appendChild(makeLabel('STATUS'));
+  col1b.appendChild(sel('edit-status', [['Active','Active'],['In Sequence','In Sequence'],['Nurture','Nurture']], c.status));
+  row1.appendChild(col1a); row1.appendChild(col1b);
+  editBox.appendChild(row1);
+
+  // Row 2: Bound + Quoted
+  const row2 = document.createElement('div');
+  row2.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px';
+  const col2a = document.createElement('div');
+  col2a.appendChild(makeLabel('BOUND?'));
+  col2a.appendChild(sel('edit-bound', [['No','No'],['Yes','✓ Yes — Bound']], c.bound));
+  const col2b = document.createElement('div');
+  col2b.appendChild(makeLabel('QUOTED?'));
+  col2b.appendChild(sel('edit-quoted', [['No','No'],['Yes','Yes — Quote Out']], c.quoted));
+  row2.appendChild(col2a); row2.appendChild(col2b);
+  editBox.appendChild(row2);
+
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'btn btn-primary';
+  saveBtn.style.width = '100%';
+  saveBtn.textContent = 'Save Changes';
+  saveBtn.onclick = () => updateContact(c.name);
+  editBox.appendChild(saveBtn);
+
+  // ── Counters: Submissions sent & Bound count ──
+  const divider = document.createElement('div');
+  divider.style.cssText = 'border-top:1px solid rgba(96,165,250,0.15);margin:14px 0 12px';
+  editBox.appendChild(divider);
+
+  const countersLabel = document.createElement('div');
+  countersLabel.style.cssText = 'font-family:"DM Mono",monospace;font-size:10px;color:#94a3b8;letter-spacing:0.5px;text-transform:uppercase;margin-bottom:10px';
+  countersLabel.textContent = 'Lifetime Counts';
+  editBox.appendChild(countersLabel);
+
+  const countersRow = document.createElement('div');
+  countersRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:10px';
+
+  const safeId = c.name.replace(/\s+/g,'_');
+  const subsVal = contactOverrides[c.name]?.subsCount || 0;
+  const boundVal = contactOverrides[c.name]?.boundCount || 0;
+
+  function makeCounter(label, field, value, color) {
+    const box = document.createElement('div');
+    box.style.cssText = 'background:rgba(13,31,60,0.5);border:1px solid rgba(96,165,250,0.15);border-radius:8px;padding:10px;text-align:center';
+
+    const lbl = document.createElement('div');
+    lbl.style.cssText = 'font-family:"DM Mono",monospace;font-size:10px;color:#94a3b8;margin-bottom:6px';
+    lbl.textContent = label;
+
+    const controls = document.createElement('div');
+    controls.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:10px';
+
+    const minus = document.createElement('button');
+    minus.textContent = '−';
+    minus.style.cssText = 'width:28px;height:28px;border-radius:50%;border:1px solid rgba(96,165,250,0.2);background:rgba(96,165,250,0.08);color:#94a3b8;cursor:pointer;font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center';
+    minus.onclick = () => bumpCount(c.name, field, -1);
+
+    const num = document.createElement('div');
+    num.id = 'count-' + field + '-' + safeId;
+    num.style.cssText = 'font-family:"Syne",sans-serif;font-weight:800;font-size:24px;color:' + color + ';min-width:32px';
+    num.textContent = value;
+
+    const plus = document.createElement('button');
+    plus.textContent = '+';
+    plus.style.cssText = 'width:28px;height:28px;border-radius:50%;border:1px solid ' + color + ';background:rgba(96,165,250,0.08);color:' + color + ';cursor:pointer;font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center';
+    plus.onclick = () => bumpCount(c.name, field, 1);
+
+    controls.appendChild(minus); controls.appendChild(num); controls.appendChild(plus);
+    box.appendChild(lbl); box.appendChild(controls);
+    return box;
+  }
+
+  countersRow.appendChild(makeCounter('SUBMISSIONS SENT', 'subsCount', subsVal, '#60a5fa'));
+  countersRow.appendChild(makeCounter('POLICIES BOUND', 'boundCount', boundVal, '#10b981'));
+  editBox.appendChild(countersRow);
+
+  wrap.appendChild(editBox);
+
+  // ── Status badges ──
+  const badgeRow = document.createElement('div');
+  badgeRow.style.cssText = 'display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap';
+  const tierBadge = document.createElement('span');
+  tierBadge.className = 'tier-badge tier-' + c.tier; tierBadge.textContent = c.tier;
+  const statusKey = c.status === 'In Sequence' ? 'Sequence' : c.status;
+  const statusBadge = document.createElement('span');
+  statusBadge.className = 'status-badge status-' + statusKey; statusBadge.textContent = c.status;
+  badgeRow.appendChild(tierBadge); badgeRow.appendChild(statusBadge);
+  if (c.bound === 'Yes') {
+    const b = document.createElement('span');
+    b.className = 'status-badge';
+    b.style.cssText = 'background:rgba(16,185,129,0.15);color:#10b981;border:1px solid rgba(16,185,129,0.3)';
+    b.textContent = '✓ Bound'; badgeRow.appendChild(b);
+  }
+  if (c.quoted === 'Yes' && c.bound !== 'Yes') {
+    const b = document.createElement('span');
+    b.className = 'status-badge';
+    b.style.cssText = 'background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3)';
+    b.textContent = 'Quote Out'; badgeRow.appendChild(b);
+  }
+  wrap.appendChild(badgeRow);
+
+  // ── Meta grid ──
+  const meta = document.createElement('div');
+  meta.className = 'detail-meta';
+  [['State', c.state||'—'], ['City', c.city||'—'], ['Phone', c.phone||'—'], ['Lines', c.lines||'—'], ['Sub Sent', c.subSent], ['Sub Type', c.subType||'—']].forEach(([k,v]) => {
+    const item = document.createElement('div');
+    item.className = 'detail-meta-item';
+    item.innerHTML = '<div class="key">' + k + '</div><div class="val">' + v + '</div>';
+    meta.appendChild(item);
+  });
+  wrap.appendChild(meta);
+
+  // ── Contact info ──
+  const ciSec = document.createElement('div'); ciSec.className = 'detail-section';
+  ciSec.innerHTML = '<div class="detail-section-title">Contact Info</div>';
+  const emailEl = document.createElement('div');
+  emailEl.style.cssText = 'font-size:12px;color:#94a3b8;word-break:break-all';
+  emailEl.textContent = c.email || 'No email on file';
+  ciSec.appendChild(emailEl);
+  wrap.appendChild(ciSec);
+
+  // ── Notes ──
+  const notesSec = document.createElement('div'); notesSec.className = 'detail-section';
+  notesSec.innerHTML = '<div class="detail-section-title">Relationship Notes</div>';
+  const notesBox = document.createElement('div'); notesBox.className = 'notes-box';
+  notesBox.textContent = c.notes || 'No notes.';
+  notesSec.appendChild(notesBox);
+  wrap.appendChild(notesSec);
+
+  // ── AI tip ──
+  const aiSec = document.createElement('div'); aiSec.className = 'detail-section';
+  const aiTip = document.createElement('div'); aiTip.className = 'detail-ai-tip';
+  aiTip.innerHTML = '🎯 <strong>AI Insight:</strong> ' + reason.text + '. Best time to reach: <strong>' + time + '</strong>. Priority score: <strong>' + score + '/100</strong>.';
+  aiSec.appendChild(aiTip);
+  wrap.appendChild(aiSec);
+
+  // ── Outreach Sequence ──
+  const histSec = document.createElement('div'); histSec.className = 'detail-section';
+  const histTitle = document.createElement('div'); histTitle.className = 'detail-section-title';
+  histTitle.textContent = 'Outreach Sequence (' + logs.length + ' touches)';
+  histSec.appendChild(histTitle);
+
+  const track = document.createElement('div'); track.className = 'seq-track';
+  const maxTouches = Math.max(logs.length, 5); // show at least 5 slots
+
+  logs.forEach((l, i) => {
+    const dateStr = new Date(l.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+    const item = document.createElement('div'); item.className = 'seq-item';
+
+    const num = document.createElement('div'); num.className = 'seq-num done';
+    num.textContent = i + 1;
+
+    const body = document.createElement('div'); body.className = 'seq-body';
+    const hdr = document.createElement('div'); hdr.className = 'seq-header';
+    const typeBadge = document.createElement('span');
+    typeBadge.className = 'type-badge type-' + l.type; typeBadge.textContent = l.type;
+    const dateEl = document.createElement('span'); dateEl.className = 'seq-date'; dateEl.textContent = dateStr;
+    hdr.appendChild(typeBadge); hdr.appendChild(dateEl);
+
+    const outcome = document.createElement('div'); outcome.className = 'seq-outcome'; outcome.textContent = l.outcome;
+    body.appendChild(hdr); body.appendChild(outcome);
+
+    if (l.notes) {
+      const notes = document.createElement('div'); notes.className = 'seq-notes'; notes.textContent = l.notes;
+      body.appendChild(notes);
+    }
+    if (l.followup) {
+      const fu = document.createElement('div'); fu.className = 'seq-followup';
+      fu.textContent = '↻ Follow-up: ' + new Date(l.followup).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+      body.appendChild(fu);
+    }
+
+    item.appendChild(num); item.appendChild(body);
+    track.appendChild(item);
+  });
+
+  // Pending future touch slots (up to touch 5 or next touch)
+  const pendingCount = Math.max(0, 5 - logs.length);
+  for (let i = 0; i < pendingCount; i++) {
+    const item = document.createElement('div'); item.className = 'seq-item';
+    const num = document.createElement('div'); num.className = 'seq-num pending';
+    num.textContent = logs.length + i + 1;
+    const body = document.createElement('div'); body.className = 'seq-body pending';
+    body.innerHTML = '<div style="font-size:11px;color:#94a3b8">Touch ' + (logs.length + i + 1) + ' — not yet logged</div>';
+    item.appendChild(num); item.appendChild(body);
+    track.appendChild(item);
+  }
+
+  if (!logs.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'font-size:12px;color:#94a3b8;padding:8px 0';
+    empty.textContent = 'No outreach logged yet. Start the sequence below.';
+    histSec.appendChild(empty);
+  } else {
+    histSec.appendChild(track);
+  }
+  wrap.appendChild(histSec);
+
+  // ── Action buttons ──
+  const btnRow = document.createElement('div');
+  btnRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px';
+
+  const logBtn = document.createElement('button');
+  logBtn.className = 'btn btn-primary';
+  logBtn.textContent = '+ Log Outreach';
+  logBtn.onclick = () => openLogModalFor(c.name);
+
+  const draftBtn = document.createElement('button');
+  draftBtn.className = 'btn btn-outline';
+  draftBtn.style.cssText = 'border-color:rgba(96,165,250,0.4);color:#60a5fa';
+  draftBtn.textContent = '✉ Draft Email';
+  draftBtn.onclick = () => draftEmail(c.name);
+
+  btnRow.appendChild(logBtn);
+  btnRow.appendChild(draftBtn);
+  wrap.appendChild(btnRow);
+
+  // ── Email draft panel (hidden until generated) ──
+  const draftPanel = document.createElement('div');
+  draftPanel.id = 'email-draft-panel';
+  draftPanel.style.display = 'none';
+  wrap.appendChild(draftPanel);
+
+  const panel = document.getElementById('detail-content');
+  panel.innerHTML = '';
+  panel.appendChild(wrap);
+  document.getElementById('detailPanel').classList.add('open');
+}
+
+function updateContact(name) {
+  const c = CONTACTS.find(c => c.name === name);
+  if (!c) return;
+
+  const newTier    = document.getElementById('edit-tier').value;
+  const newStatus  = document.getElementById('edit-status').value;
+  const newBound   = document.getElementById('edit-bound').value;
+  const newQuoted  = document.getElementById('edit-quoted').value;
+
+  // Auto-promote to Tier A if newly bound
+  const autoPromoted = newBound === 'Yes' && c.tier !== 'A' && newTier !== 'A';
+  const finalTier = (newBound === 'Yes') ? 'A' : newTier;
+
+  // Apply to live CONTACTS array
+  c.tier    = finalTier;
+  c.status  = newStatus;
+  c.bound   = newBound;
+  c.quoted  = newQuoted;
+
+  // Persist override
+  if (!contactOverrides[name]) contactOverrides[name] = {};
+  Object.assign(contactOverrides[name], { tier: finalTier, status: newStatus, bound: newBound, quoted: newQuoted });
+  localStorage.setItem('dlac_overrides', JSON.stringify(contactOverrides));
+
+  // Re-open panel with fresh data
+  showDetail(name);
+
+  // Refresh background views
+  const activeView = document.querySelector('.view.active').id.replace('view-','');
+  if (activeView === 'dashboard') renderDashboard();
+  else if (activeView === 'contacts') renderContacts();
+  else if (activeView === 'priority') renderFullPriority();
+
+  const msg = autoPromoted
+    ? `${name} marked as Bound → auto-promoted to Tier A 🎉`
+    : `${name} updated successfully`;
+  showToast(msg);
+}
+
+function bumpCount(name, field, delta) {
+  const c = CONTACTS.find(c => c.name === name);
+  if (!c) return;
+  if (!contactOverrides[name]) contactOverrides[name] = {};
+  const current = contactOverrides[name][field] || 0;
+  const next = Math.max(0, current + delta);
+  contactOverrides[name][field] = next;
+  c[field] = next;
+  localStorage.setItem('dlac_overrides', JSON.stringify(contactOverrides));
+
+  // Update just the counter display — no full re-render needed
+  const el = document.getElementById('count-' + field + '-' + name.replace(/\s+/g,'_'));
+  if (el) el.textContent = next;
+
+  // Auto-set bound/tier if boundCount goes above 0
+  if (field === 'boundCount' && next > 0 && c.bound !== 'Yes') {
+    c.bound = 'Yes';
+    c.tier = 'A';
+    contactOverrides[name].bound = 'Yes';
+    contactOverrides[name].tier = 'A';
+    localStorage.setItem('dlac_overrides', JSON.stringify(contactOverrides));
+    showDetail(name);
+    showToast(name + ' now has bound accounts → promoted to Tier A 🎉');
+    return;
+  }
+  showToast(field === 'subsCount' ? 'Submissions updated' : 'Bound count updated');
+}
+
+
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('open');
+}
+
+// =============================================
+// LOG MODAL
+// =============================================
+function openLogModal() {
+  populateContactSelect('');
+  document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('logModal').classList.add('open');
+}
+
+function openLogModalFor(name) {
+  populateContactSelect(name);
+  document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('logModal').classList.add('open');
+}
+
+function populateContactSelect(selectedName) {
+  const sel = document.getElementById('log-contact');
+  sel.innerHTML = '<option value="">Select contact...</option>' + 
+    [...CONTACTS].sort((a,b)=>a.name.localeCompare(b.name)).map(c => 
+      `<option value="${c.name}" ${c.name === selectedName ? 'selected' : ''}>${c.name} (${c.agency})</option>`
+    ).join('');
+}
+
+function closeLogModal() {
+  document.getElementById('logModal').classList.remove('open');
+  document.getElementById('log-notes').value = '';
+  document.getElementById('log-followup').value = '';
+}
+
+function saveLog() {
+  const contact = document.getElementById('log-contact').value;
+  const date = document.getElementById('log-date').value;
+  const type = document.getElementById('log-type').value;
+  const outcome = document.getElementById('log-outcome').value;
+  const notes = document.getElementById('log-notes').value;
+  const followup = document.getElementById('log-followup').value;
+  
+  if (!contact || !date) { alert('Please select a contact and date.'); return; }
+  
+  outreachLog.push({ contact, date, type, outcome, notes, followup, logged: Date.now() });
+  localStorage.setItem('dlac_outreach', JSON.stringify(outreachLog));
+  
+  closeLogModal();
+  
+  // Refresh active view
+  const activeView = document.querySelector('.view.active').id.replace('view-','');
+  if (activeView === 'dashboard') renderDashboard();
+  else if (activeView === 'contacts') renderContacts();
+  else if (activeView === 'priority') renderFullPriority();
+  else if (activeView === 'outreach') renderHistory();
+  
+  // Show toast
+  showToast(`Outreach logged for ${contact}`);
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:var(--navy-mid);border:1px solid var(--green);color:var(--green);padding:10px 18px;border-radius:8px;font-size:13px;z-index:300;box-shadow:0 4px 20px rgba(0,0,0,0.4)';
+  t.textContent = '✓ ' + msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// =============================================
+// EXPORT / IMPORT  — full backup (outreach + overrides + custom contacts)
+// =============================================
+function exportData() {
+  // Section 1: outreach log
+  const logHeaders = ['__section__','Contact','Agency','State','Date','Type','Outcome','Notes','Follow-Up Date','Logged At'];
+  const logRows = outreachLog.map(l => {
+    const c = CONTACTS.find(c => c.name === l.contact);
+    return ['OUTREACH', l.contact, c?.agency||'', c?.state||'', l.date, l.type, l.outcome,
+      (l.notes||'').replace(/"/g,'""'), l.followup||'', new Date(l.logged).toISOString()
+    ].map(v => '"'+v+'"').join(',');
+  });
+
+  // Section 2: contact overrides (tier/bound/quoted/status/counts)
+  const ovHeaders = ['__section__','Name','Tier','Status','Bound','Quoted','SubsCount','BoundCount'];
+  const ovRows = Object.entries(contactOverrides).map(([name, ov]) =>
+    ['OVERRIDE', name, ov.tier||'', ov.status||'', ov.bound||'', ov.quoted||'',
+      String(ov.subsCount||0), String(ov.boundCount||0)
+    ].map(v => '"'+v+'"').join(',')
+  );
+
+  // Section 3: custom contacts added by user
+  const ccHeaders = ['__section__','Name','Agency','Tier','Status','State','City','Phone','Email','Lines','Source','Notes'];
+  const ccRows = customContacts.map(c =>
+    ['CUSTOM_CONTACT', c.name, c.agency, c.tier, c.status, c.state||'', c.city||'',
+      c.phone||'', c.email||'', c.lines||'', c.source||'', (c.notes||'').replace(/"/g,'""')
+    ].map(v => '"'+v+'"').join(',')
+  );
+
+  const allRows = [
+    '# DLAC CRM Full Backup — ' + new Date().toISOString(),
+    '# DO NOT edit this file manually. Use Import to restore.',
+    logHeaders.join(','), ...logRows,
+    ovHeaders.join(','), ...ovRows,
+    ccHeaders.join(','), ...ccRows,
+  ];
+
+  const csv = allRows.join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'DLAC_CRM_Backup_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+
+  const total = outreachLog.length + Object.keys(contactOverrides).length + customContacts.length;
+  showToast('Full backup saved — ' + outreachLog.length + ' outreach, ' + customContacts.length + ' custom contacts, ' + Object.keys(contactOverrides).length + ' edits');
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const text = e.target.result;
+      const lines = text.split('\n').filter(l => l.trim() && !l.startsWith('#'));
+
+      const newOutreach = [];
+      const newOverrides = {};
+      const newCustomContacts = [];
+
+      let currentSection = null;
+      let currentHeaders = null;
+
+      function parseCSVLine(line) {
+        const fields = [];
+        let cur = '', inQ = false;
+        for (const ch of line) {
+          if (ch === '"') { inQ = !inQ; }
+          else if (ch === ',' && !inQ) { fields.push(cur); cur = ''; }
+          else { cur += ch; }
+        }
+        fields.push(cur);
+        return fields.map(f => f.trim());
+      }
+
+      function get(fields, headers, key) {
+        const idx = headers.indexOf(key);
+        return idx >= 0 ? (fields[idx]||'').trim() : '';
+      }
+
+      lines.forEach(line => {
+        const fields = parseCSVLine(line);
+        const section = fields[0];
+
+        if (section === '__section__') {
+          currentHeaders = fields; return;
+        }
+        if (!currentHeaders) return;
+
+        if (section === 'OUTREACH') {
+          newOutreach.push({
+            contact:  get(fields, currentHeaders, 'Contact'),
+            date:     get(fields, currentHeaders, 'Date'),
+            type:     get(fields, currentHeaders, 'Type'),
+            outcome:  get(fields, currentHeaders, 'Outcome'),
+            notes:    get(fields, currentHeaders, 'Notes'),
+            followup: get(fields, currentHeaders, 'Follow-Up Date'),
+            logged:   get(fields, currentHeaders, 'Logged At') ? new Date(get(fields, currentHeaders, 'Logged At')).getTime() : Date.now()
+          });
+        } else if (section === 'OVERRIDE') {
+          const name = get(fields, currentHeaders, 'Name');
+          if (name) {
+            newOverrides[name] = {
+              tier:       get(fields, currentHeaders, 'Tier')      || undefined,
+              status:     get(fields, currentHeaders, 'Status')    || undefined,
+              bound:      get(fields, currentHeaders, 'Bound')     || undefined,
+              quoted:     get(fields, currentHeaders, 'Quoted')    || undefined,
+              subsCount:  parseInt(get(fields, currentHeaders, 'SubsCount')) || 0,
+              boundCount: parseInt(get(fields, currentHeaders, 'BoundCount')) || 0,
+            };
+            // strip undefined keys
+            Object.keys(newOverrides[name]).forEach(k => newOverrides[name][k] === undefined && delete newOverrides[name][k]);
+          }
+        } else if (section === 'CUSTOM_CONTACT') {
+          const name = get(fields, currentHeaders, 'Name');
+          if (name) {
+            newCustomContacts.push({
+              name, agency: get(fields, currentHeaders, 'Agency'),
+              tier:   get(fields, currentHeaders, 'Tier') || 'B',
+              status: get(fields, currentHeaders, 'Status') || 'In Sequence',
+              state:  get(fields, currentHeaders, 'State'),
+              city:   get(fields, currentHeaders, 'City'),
+              phone:  get(fields, currentHeaders, 'Phone'),
+              email:  get(fields, currentHeaders, 'Email'),
+              lines:  get(fields, currentHeaders, 'Lines') || 'Mixed',
+              source: get(fields, currentHeaders, 'Source') || 'Other',
+              notes:  get(fields, currentHeaders, 'Notes'),
+              touches: 0, callOutcome: '', subSent: 'No', subType: '', quoted: 'No', bound: 'No',
+            });
+          }
+        }
+      });
+
+      // Merge outreach (dedupe)
+      const existingKeys = new Set(outreachLog.map(l => l.contact+'|'+l.date+'|'+l.type));
+      const addedOutreach = newOutreach.filter(l => l.contact && l.date && !existingKeys.has(l.contact+'|'+l.date+'|'+l.type));
+      outreachLog = [...outreachLog, ...addedOutreach];
+      localStorage.setItem('dlac_outreach', JSON.stringify(outreachLog));
+
+      // Merge overrides (imported wins for any key set)
+      Object.entries(newOverrides).forEach(([name, ov]) => {
+        if (!contactOverrides[name]) contactOverrides[name] = {};
+        Object.assign(contactOverrides[name], ov);
+      });
+      localStorage.setItem('dlac_overrides', JSON.stringify(contactOverrides));
+
+      // Merge custom contacts (dedupe by name)
+      const existingNames = new Set([...CONTACTS.map(c=>c.name), ...customContacts.map(c=>c.name)]);
+      const addedContacts = newCustomContacts.filter(c => !existingNames.has(c.name));
+      customContacts = [...customContacts, ...addedContacts];
+      localStorage.setItem('dlac_custom_contacts', JSON.stringify(customContacts));
+
+      // Rebuild CONTACTS and apply overrides
+      rebuildContacts();
+
+      const activeView = document.querySelector('.view.active').id.replace('view-','');
+      if (activeView === 'dashboard') renderDashboard();
+      else if (activeView === 'contacts') renderContacts();
+      else if (activeView === 'priority') renderFullPriority();
+      else if (activeView === 'outreach') renderHistory();
+
+      showToast('Restored: ' + addedOutreach.length + ' outreach, ' + addedContacts.length + ' contacts, ' + Object.keys(newOverrides).length + ' edits');
+    } catch(err) {
+      console.error(err);
+      alert('Could not read backup file. Make sure it was exported from this CRM.');
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+// =============================================
+// EXCEL REPORT EXPORT
+// =============================================
+function exportExcel() {
+  const wb = XLSX.utils.book_new();
+  const dateStr = new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+
+  // ── Helper: apply styles to a range ──
+  function styleRange(ws, range, style) {
+    const decoded = XLSX.utils.decode_range(range);
+    for (let R = decoded.s.r; R <= decoded.e.r; R++) {
+      for (let C = decoded.s.c; C <= decoded.e.c; C++) {
+        const addr = XLSX.utils.encode_cell({r:R,c:C});
+        if (!ws[addr]) ws[addr] = {v:'',t:'s'};
+        ws[addr].s = Object.assign({}, ws[addr].s || {}, style);
+      }
+    }
+  }
+
+  const NAVY   = '0D1F3C';
+  const BLUE   = '1E3D72';
+  const SKY    = '2563B0';
+  const GOLD   = 'F59E0B';
+  const GREEN  = '10B981';
+  const WHITE  = 'F8FAFC';
+  const MUTED  = '94A3B8';
+  const LIGHT  = 'E2E8F0';
+
+  const headerFont  = {name:'Arial',bold:true,sz:10,color:{rgb:WHITE}};
+  const titleFont   = {name:'Arial',bold:true,sz:14,color:{rgb:WHITE}};
+  const subFont     = {name:'Arial',bold:false,sz:10,color:{rgb:MUTED}};
+  const bodyFont    = {name:'Arial',sz:10};
+  const boldBody    = {name:'Arial',bold:true,sz:10};
+  const centerAlign = {horizontal:'center',vertical:'center'};
+  const leftAlign   = {horizontal:'left',vertical:'center',wrapText:true};
+  const navyFill    = {patternType:'solid',fgColor:{rgb:NAVY}};
+  const blueFill    = {patternType:'solid',fgColor:{rgb:BLUE}};
+  const skyFill     = {patternType:'solid',fgColor:{rgb:SKY}};
+  const altFill     = {patternType:'solid',fgColor:{rgb:'F1F5F9'}};
+  const goldFill    = {patternType:'solid',fgColor:{rgb:'FEF3C7'}};
+  const greenFill   = {patternType:'solid',fgColor:{rgb:'D1FAE5'}};
+  const thinBorder  = {style:'thin',color:{rgb:'CBD5E1'}};
+  const allBorders  = {top:thinBorder,bottom:thinBorder,left:thinBorder,right:thinBorder};
+
+  // ============================================================
+  // SHEET 1: SUMMARY DASHBOARD
+  // ============================================================
+  const totalContacts = CONTACTS.length;
+  const tierACt = CONTACTS.filter(c=>c.tier==='A').length;
+  const tierBCt = CONTACTS.filter(c=>c.tier==='B').length;
+  const tierCCt = CONTACTS.filter(c=>c.tier==='C').length;
+  const boundCt = CONTACTS.filter(c=>c.bound==='Yes').length;
+  const activeCt = CONTACTS.filter(c=>c.status==='Active').length;
+  const seqCt = CONTACTS.filter(c=>c.status==='In Sequence').length;
+  const nurtureCt = CONTACTS.filter(c=>c.status==='Nurture').length;
+  const totalSubs = Object.values(contactOverrides).reduce((s,o)=>s+(o.subsCount||0),0);
+  const totalBound = Object.values(contactOverrides).reduce((s,o)=>s+(o.boundCount||0),0);
+  const totalOutreach = outreachLog.length;
+
+  const s1data = [
+    ['DLAC WHOLESALE CRM — PROPERTY & INLAND MARINE','','',''],
+    ['Tom Freyer  |  Amwins Group  |  Report Date: ' + dateStr,'','',''],
+    ['','','',''],
+    ['PIPELINE SUMMARY','','',''],
+    ['Metric','Value','',''],
+    ['Total Contacts', totalContacts,'',''],
+    ['Tier A Contacts', tierACt,'',''],
+    ['Tier B Contacts', tierBCt,'',''],
+    ['Tier C Contacts', tierCCt,'',''],
+    ['Active Relationships', activeCt,'',''],
+    ['In Sequence', seqCt,'',''],
+    ['Nurture', nurtureCt,'',''],
+    ['Contacts with Bound Business', boundCt,'',''],
+    ['','','',''],
+    ['PRODUCTION ACTIVITY','','',''],
+    ['Metric','Count','',''],
+    ['Total Submissions Sent', totalSubs,'',''],
+    ['Total Policies Bound', totalBound,'',''],
+    ['Total Outreach Logged', totalOutreach,'',''],
+    ['Calls / Meetings / Emails', outreachLog.length,'',''],
+  ];
+
+  const ws1 = XLSX.utils.aoa_to_sheet(s1data);
+  ws1['!merges'] = [
+    {s:{r:0,c:0},e:{r:0,c:3}},
+    {s:{r:1,c:0},e:{r:1,c:3}},
+    {s:{r:3,c:0},e:{r:3,c:3}},
+    {s:{r:14,c:0},e:{r:14,c:3}},
+  ];
+  ws1['!cols'] = [{wch:32},{wch:14},{wch:14},{wch:14}];
+  ws1['!rows'] = [{hpt:28},{hpt:18},{hpt:8},{hpt:20}];
+
+  // Title rows
+  if(ws1['A1']) ws1['A1'].s = {font:titleFont,fill:navyFill,alignment:{horizontal:'left',vertical:'center'}};
+  if(ws1['A2']) ws1['A2'].s = {font:subFont,fill:navyFill,alignment:{horizontal:'left',vertical:'center'}};
+  // Section headers
+  ['A4','A15'].forEach(addr => { if(ws1[addr]) ws1[addr].s = {font:{...headerFont},fill:skyFill,alignment:centerAlign}; });
+  // Column headers
+  ['A5','B5','A16','B16'].forEach(addr => { if(ws1[addr]) ws1[addr].s = {font:headerFont,fill:blueFill,alignment:centerAlign}; });
+  // Data rows
+  [6,7,8,9,10,11,12,13,17,18,19,20].forEach((row,i) => {
+    const fill = i%2===0 ? {patternType:'solid',fgColor:{rgb:'F8FAFC'}} : altFill;
+    const addr = 'A'+row, baddr = 'B'+row;
+    if(ws1[addr]) ws1[addr].s = {font:bodyFont,fill,alignment:leftAlign,border:allBorders};
+    if(ws1[baddr]) ws1[baddr].s = {font:boldBody,fill,alignment:centerAlign,border:allBorders};
+  });
+
+  XLSX.utils.book_append_sheet(wb, ws1, '📊 Summary');
+
+  // ============================================================
+  // SHEET 2: ALL CONTACTS
+  // ============================================================
+  const sorted = getSortedContacts();
+  const contactHeaders = ['Tier','Name','Agency','State','City','Phone','Email','Status','Submissions Sent','Policies Bound','Bound?','Quoted?','Sub Type','Lines','Source','Priority Score','Notes'];
+  const contactRows = sorted.map(c => [
+    c.tier, c.name, c.agency, c.state||'', c.city||'', c.phone||'', c.email||'',
+    c.status,
+    contactOverrides[c.name]?.subsCount || 0,
+    contactOverrides[c.name]?.boundCount || 0,
+    c.bound, c.quoted, c.subType||'', c.lines||'', c.source||'',
+    scoreContact(c),
+    c.notes||''
+  ]);
+
+  const ws2 = XLSX.utils.aoa_to_sheet([contactHeaders, ...contactRows]);
+  ws2['!cols'] = [
+    {wch:6},{wch:22},{wch:26},{wch:7},{wch:14},{wch:16},{wch:30},
+    {wch:13},{wch:18},{wch:15},{wch:8},{wch:8},{wch:20},{wch:16},{wch:10},{wch:10},{wch:60}
+  ];
+  ws2['!rows'] = [{hpt:22}];
+
+  // Header row styles
+  contactHeaders.forEach((_,ci) => {
+    const addr = XLSX.utils.encode_cell({r:0,c:ci});
+    if(ws2[addr]) ws2[addr].s = {font:headerFont,fill:{patternType:'solid',fgColor:{rgb:NAVY}},alignment:centerAlign,border:allBorders};
+  });
+
+  // Data rows
+  contactRows.forEach((row, ri) => {
+    const isAlt = ri%2===1;
+    const baseFill = {patternType:'solid',fgColor:{rgb: isAlt ? 'F1F5F9' : WHITE}};
+    row.forEach((_, ci) => {
+      const addr = XLSX.utils.encode_cell({r:ri+1,c:ci});
+      if(!ws2[addr]) return;
+      let fill = baseFill;
+      // Tier column color
+      if(ci===0) {
+        if(row[0]==='A') fill = goldFill;
+        else if(row[0]==='B') fill = {patternType:'solid',fgColor:{rgb:'DBEAFE'}};
+      }
+      // Bound count — highlight green if >0
+      if(ci===9 && row[9]>0) fill = greenFill;
+      // Subs count — highlight blue if >0
+      if(ci===8 && row[8]>0) fill = {patternType:'solid',fgColor:{rgb:'DBEAFE'}};
+      ws2[addr].s = {
+        font: ci===1 ? boldBody : bodyFont,
+        fill, alignment: ci===16 ? leftAlign : centerAlign,
+        border: allBorders
+      };
+    });
+  });
+
+  XLSX.utils.book_append_sheet(wb, ws2, '👥 All Contacts');
+
+  // ============================================================
+  // SHEET 3: TIER A CONTACTS (detailed)
+  // ============================================================
+  const tierAContacts = sorted.filter(c=>c.tier==='A');
+  const tierAHeaders = ['Name','Agency','State','Phone','Email','Status','Subs Sent','Bound Count','Bound?','Quoted?','Sub Type','Priority Score','Relationship Notes'];
+  const tierARows = tierAContacts.map(c=>[
+    c.name, c.agency, c.state||'', c.phone||'', c.email||'', c.status,
+    contactOverrides[c.name]?.subsCount||0,
+    contactOverrides[c.name]?.boundCount||0,
+    c.bound, c.quoted, c.subType||'', scoreContact(c), c.notes||''
+  ]);
+
+  const ws3 = XLSX.utils.aoa_to_sheet([tierAHeaders,...tierARows]);
+  ws3['!cols'] = [{wch:22},{wch:26},{wch:7},{wch:16},{wch:30},{wch:13},{wch:12},{wch:12},{wch:8},{wch:8},{wch:20},{wch:10},{wch:60}];
+  ws3['!rows'] = [{hpt:22}];
+
+  tierAHeaders.forEach((_,ci)=>{
+    const addr = XLSX.utils.encode_cell({r:0,c:ci});
+    if(ws3[addr]) ws3[addr].s = {font:headerFont,fill:{patternType:'solid',fgColor:{rgb:'92400E'}},alignment:centerAlign,border:allBorders};
+  });
+  tierARows.forEach((row,ri)=>{
+    const baseFill = {patternType:'solid',fgColor:{rgb:ri%2===0?'FFFBEB':'FEF3C7'}};
+    row.forEach((_,ci)=>{
+      const addr = XLSX.utils.encode_cell({r:ri+1,c:ci});
+      if(!ws3[addr]) return;
+      let fill = baseFill;
+      if(ci===7 && row[7]>0) fill = greenFill;
+      if(ci===6 && row[6]>0) fill = {patternType:'solid',fgColor:{rgb:'DBEAFE'}};
+      ws3[addr].s = {font:ci===0?boldBody:bodyFont,fill,alignment:ci===12?leftAlign:centerAlign,border:allBorders};
+    });
+  });
+
+  XLSX.utils.book_append_sheet(wb, ws3, '⭐ Tier A');
+
+  // ============================================================
+  // SHEET 4: OUTREACH LOG
+  // ============================================================
+  const logHeaders = ['Date','Contact','Agency','State','Type','Outcome','Notes','Follow-Up Date'];
+  const logSorted = [...outreachLog].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const logRows = logSorted.map(l=>{
+    const c = CONTACTS.find(c=>c.name===l.contact);
+    return [l.date, l.contact, c?.agency||'', c?.state||'', l.type, l.outcome, l.notes||'', l.followup||''];
+  });
+
+  const ws4 = XLSX.utils.aoa_to_sheet(logRows.length ? [logHeaders,...logRows] : [logHeaders,['No outreach logged yet','','','','','','','']]);
+  ws4['!cols'] = [{wch:12},{wch:22},{wch:26},{wch:7},{wch:10},{wch:28},{wch:40},{wch:14}];
+  ws4['!rows'] = [{hpt:22}];
+
+  const typeColors = {Call:'D1FAE5',Email:'DBEAFE',Meeting:'FEF3C7',Lunch:'FDE8D8',Text:'F3E8FF'};
+  logHeaders.forEach((_,ci)=>{
+    const addr = XLSX.utils.encode_cell({r:0,c:ci});
+    if(ws4[addr]) ws4[addr].s = {font:headerFont,fill:{patternType:'solid',fgColor:{rgb:'1E3A5F'}},alignment:centerAlign,border:allBorders};
+  });
+  logRows.forEach((row,ri)=>{
+    const typeFill = {patternType:'solid',fgColor:{rgb:typeColors[row[4]]||'F1F5F9'}};
+    const baseFill = {patternType:'solid',fgColor:{rgb:ri%2===0?WHITE:'F1F5F9'}};
+    row.forEach((_,ci)=>{
+      const addr = XLSX.utils.encode_cell({r:ri+1,c:ci});
+      if(!ws4[addr]) return;
+      ws4[addr].s = {font:bodyFont,fill:ci===4?typeFill:baseFill,alignment:ci===6?leftAlign:centerAlign,border:allBorders};
+    });
+  });
+
+  XLSX.utils.book_append_sheet(wb, ws4, '📞 Outreach Log');
+
+  // ── Write file ──
+  const filename = 'DLAC_CRM_Report_' + new Date().toISOString().slice(0,10) + '.xlsx';
+  XLSX.writeFile(wb, filename);
+  showToast('Excel report downloaded — ' + filename);
+}
+
+// =============================================
+// EMAIL DRAFT
+// =============================================
+async function draftEmail(name) {
+  const c = CONTACTS.find(c => c.name === name);
+  if (!c) return;
+
+  const panel = document.getElementById('email-draft-panel');
+  if (!panel) return;
+
+  panel.style.display = 'block';
+  panel.innerHTML = '<div class="draft-panel"><div class="draft-panel-header"><span class="title">✉ Drafting email...</span></div><div class="draft-body-text" style="padding:20px;text-align:center"><div class="loading"><span></span><span></span><span></span></div></div></div>';
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  const logs = outreachLog.filter(l => l.contact === name).sort((a,b) => new Date(a.date)-new Date(b.date));
+  const touchCount = logs.length;
+  const lastLog = logs[logs.length - 1];
+  const subs = contactOverrides[name]?.subsCount || 0;
+  const bound = contactOverrides[name]?.boundCount || 0;
+
+  // ── Relationship tier: determines the entire tone of the email ──
+  let relationshipTier, touchNum, touchGoal, toneGuide;
+
+  if (bound >= 2) {
+    // Established partner — multiple wins together
+    relationshipTier = 'established-partner';
+    touchNum = 'partner check-in';
+    touchGoal = 'relationship maintenance with an established partner — you have placed ' + bound + ' policies together. This is a trusted colleague now, not a prospect. Check in like a person, ask what is coming up in their pipeline, reference the accounts you have placed together if mentioned in notes. No selling, no proof points — you have already earned this relationship.';
+    toneGuide = 'Warm, peer-to-peer, collegial. Like texting a colleague you have worked deals with. Short. Reference shared history. Ask what is coming up.';
+  } else if (bound === 1) {
+    // New partner — first win together
+    relationshipTier = 'new-partner';
+    touchNum = 'first-win follow-up';
+    touchGoal = 'you have placed your first policy together — the relationship just became real. Acknowledge the win (reference the account type from notes if available), express genuine enthusiasm about working together, and naturally open the door to what comes next. Transition from prospect to partner tone.';
+    toneGuide = 'Warm and genuine. Acknowledge the milestone without overdoing it. Brief, personal, forward-looking. No more pitch — you are past that.';
+  } else if (c.quoted === 'Yes' && c.bound !== 'Yes') {
+    // Quote is out — push for decision
+    relationshipTier = 'quote-out';
+    touchNum = 'quote follow-up';
+    touchGoal = 'a quote has been delivered but not yet bound. Follow up on the decision — ask if they have had a chance to review it, offer to answer any questions, keep it easy and low-pressure. Do not re-pitch from scratch.';
+    toneGuide = 'Casual and easy. Not pushy. Make it simple for them to respond.';
+  } else if (subs >= 1 && c.bound !== 'Yes') {
+    // Submission sent, no quote back yet
+    relationshipTier = 'submission-pending';
+    touchNum = 'submission check-in';
+    touchGoal = 'a submission has been sent but there is no quote yet. Check in on where things stand — did they get feedback from the underwriter, is there anything else needed to move it forward. You have a real file in play so the tone shifts from prospecting to active collaboration.';
+    toneGuide = 'Collaborative and practical. You are working a deal together now. Be specific about the account if you can from the notes.';
+  } else if (touchCount === 0) {
+    relationshipTier = 'prospect';
+    touchNum = 1;
+    touchGoal = 'cold introduction — first ever contact. Establish who you are and why DLAC is different. One concrete win story. Clear ask.';
+    toneGuide = 'Direct and confident. Not salesy. Make them curious, not overwhelmed.';
+  } else if (lastLog?.outcome?.toLowerCase().includes('interested') || lastLog?.outcome?.toLowerCase().includes('connected')) {
+    relationshipTier = 'warm-prospect';
+    touchNum = 'warm follow-up';
+    touchGoal = 'they expressed interest on last contact. Follow up on that warmth — reference what was discussed, move toward getting a submission. No re-introduction needed.';
+    toneGuide = 'Build on the existing rapport. Reference the last conversation specifically. Move it forward.';
+  } else if (touchCount === 1) {
+    relationshipTier = 'prospect';
+    touchNum = 2;
+    touchGoal = 'first follow-up with no response yet. Bring something relevant to their specific book — not a generic check-in. Pick a win story that matches their lines.';
+    toneGuide = 'Value-add, not a nudge. Give them a reason to reply.';
+  } else if (touchCount === 2) {
+    relationshipTier = 'prospect';
+    touchNum = 3;
+    touchGoal = 'second follow-up. Lead with a specific concrete win story that directly matches their lines written. Let the result speak.';
+    toneGuide = 'Proof over pitch. One story, told well.';
+  } else if (touchCount === 3) {
+    relationshipTier = 'prospect';
+    touchNum = 4;
+    touchGoal = 'third follow-up. Step back from the pitch entirely. Be a person. Use something personal from their relationship notes — a shared interest, something about their life, how you met. One personal line goes further than another capability statement.';
+    toneGuide = 'Human and real. No pitch. Just a person checking in on another person.';
+  } else {
+    relationshipTier = 'prospect';
+    touchNum = 5;
+    touchGoal = 'final touch in the sequence. Graceful exit. Leave the door open permanently. Make them feel slightly guilty for not responding. Short.';
+    toneGuide = 'Minimal. Dignified. No desperation.';
+  }
+
+  const recentWins = `Recent DLAC wins (2/1/26–3/14/26):
+- $200M car wash schedule — beat Travelers renewal by half, casualty team replaced the coverage when Travelers tried to hold it hostage
+- $276M behavioral health facilities schedule, multi-state CAT exposure
+- $65M 1970s multifamily with aluminum wiring, DFW
+- $67.5M multifamily podium builders risk, Arizona
+- $60M barrier island condo association, South TX
+- $56M stock throughput, sugar supplier, Chicago
+- $35M chemical manufacturer, multi-location, $10M loss limit
+- $38M auto physical damage, waste hauler, Southern CA
+- $72M DIC, manufacturing facility, California, $25M primary
+- Hotel renovation to low-income housing builders risk, Sacramento`;
+
+  const teamInfo = `Tom Freyer background: 18 years in education (high school teacher then associate principal), 3 years at Amwins. Brother Dan Freyer is on the casualty side of DLAC. Tom sits in Chicago.
+DLAC team: 20 people across Dallas, LA, Chicago, Nashville — one P&L. Property brokers: Tom Freyer (708.307.1373, tom.freyer@amwins.com), Hayden Haucke (972.850.5656, hayden.haucke@amwins.com). Casualty brokers: Brian Vassallo (310.872.7743), Dan Freyer (312.465.5062), Cade Felker (972.978.5992).
+Key differentiator: multiple underwriting access points across 4 geographic hubs. Account triage BEFORE going to market — anticipate pain points, build the best story.
+Classes: real estate (HAB, multifamily, LRO, commercial, office, light industrial, warehouse/distribution), manufacturing, hospitality, construction, inland marine (contractors equipment, builders risk, property floaters, installation floaters, stock throughput, warehouse legal liability).`;
+
+  const contactContext = `Contact: ${c.name} | Agency: ${c.agency} | Tier: ${c.tier} | State: ${c.state||'unknown'} | Lines: ${c.lines||'Mixed'} | Status: ${c.status}
+Submissions sent to this contact: ${subs} | Policies bound together: ${bound} | Quoted: ${c.quoted} | Bound field: ${c.bound}
+Relationship notes: ${c.notes || 'None on file'}
+Outreach history (${touchCount} touches): ${logs.map(l => l.date + ' — ' + l.type + ' — ' + l.outcome + (l.notes?' ('+l.notes+')':'')).join(' | ') || 'None'}`;
+
+  const relationshipContext = bound >= 1
+    ? `IMPORTANT — RELATIONSHIP STATUS: Tom and ${c.name} have ALREADY PLACED BUSINESS TOGETHER (${bound} ${bound === 1 ? 'policy' : 'policies'} bound, ${subs} submissions sent). This is NOT a prospecting email. Do NOT pitch DLAC's capabilities, do NOT use proof points or win stories, do NOT treat this person like a stranger. They have an existing working relationship. The tone should be that of a trusted colleague checking in on a partner.`
+    : subs >= 1
+    ? `IMPORTANT — RELATIONSHIP STATUS: Tom has an active submission in play with ${c.name} (${subs} submission${subs>1?'s':''} sent, not yet bound). This is a working relationship — treat it like an active collaboration, not a cold prospect.`
+    : `RELATIONSHIP STATUS: This is a prospect — ${touchCount} touches so far, no bound business yet.`;
+
+  const prompt = `You are drafting an email for Tom Freyer, Property Broker at Amwins DLAC team.
+
+${relationshipContext}
+
+ABOUT TOM & DLAC:
+${teamInfo}
+
+RECENT WINS (only use these if this is a prospecting email — do NOT use for existing partners):
+${recentWins}
+
+CONTACT BEING EMAILED:
+${contactContext}
+
+TASK: ${touchGoal}
+
+TONE GUIDE: ${toneGuide}
+
+RULES:
+- Write in Tom's voice: direct, conversational, zero corporate fluff, no bullet points in the email body
+- Keep it under 180 words
+- Use relationship notes to personalize — if there is something personal (shared interest, how they met, family detail, life update) weave it in naturally and specifically
+- If this is an existing partner or active submission: skip the DLAC pitch entirely. Do not mention the 4-hub structure, do not name-drop win stories, do not explain what DLAC does. They already know.
+- If this is a prospect: choose ONE win story that best matches their lines written. Do not list multiple.
+- Do NOT use: "synergy", "leverage", "touch base", "circle back", "hope this finds you well", "reaching out", "just wanted to"
+- Sign off as: Tom | 708.307.1373
+- Return your response in this EXACT format:
+SUBJECT: [subject line here]
+BODY:
+[email body here]`;
+
+  if (!getApiKey()) {
+    panel.innerHTML = '<div class="draft-panel"><div class="draft-panel-header"><span class="title">⚠ API Key Required</span></div><div class="draft-body-text" style="padding:16px"><a href="#" onclick="openApiKeyModal();return false;" style="color:#60a5fa">Connect your API key</a> to enable email drafting.</div></div>';
+    return;
+  }
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await resp.json();
+    const raw = data.content?.map(b => b.text || '').join('') || '';
+
+    // Parse subject and body
+    const subjectMatch = raw.match(/SUBJECT:\s*(.+)/);
+    const bodyMatch = raw.match(/BODY:\s*([\s\S]+)/);
+    const subject = subjectMatch ? subjectMatch[1].trim() : '(no subject)';
+    const body = bodyMatch ? bodyMatch[1].trim() : raw.trim();
+
+    const touchLabel = typeof touchNum === 'number' ? 'Touch ' + touchNum : touchNum.split('-').map(w => w[0].toUpperCase()+w.slice(1)).join(' ');
+
+    panel.innerHTML = '';
+    const draftDiv = document.createElement('div'); draftDiv.className = 'draft-panel';
+
+    const hdr = document.createElement('div'); hdr.className = 'draft-panel-header';
+    const hdrTitle = document.createElement('span'); hdrTitle.className = 'title'; hdrTitle.textContent = '✉ Suggested Email';
+    const hdrTag = document.createElement('span'); hdrTag.className = 'touch-tag'; hdrTag.textContent = touchLabel;
+    hdr.appendChild(hdrTitle); hdr.appendChild(hdrTag);
+
+    const subRow = document.createElement('div'); subRow.className = 'draft-subject';
+    const subLbl = document.createElement('span'); subLbl.className = 'lbl'; subLbl.textContent = 'SUBJECT LINE';
+    const subVal = document.createElement('span'); subVal.className = 'val'; subVal.textContent = subject;
+    subRow.appendChild(subLbl); subRow.appendChild(subVal);
+
+    const bodyDiv = document.createElement('div'); bodyDiv.className = 'draft-body-text'; bodyDiv.textContent = body;
+
+    const actions = document.createElement('div'); actions.className = 'draft-actions';
+
+    const copyBtn = document.createElement('button'); copyBtn.className = 'copy-btn'; copyBtn.textContent = '⧉ Copy Email Body';
+    copyBtn.onclick = () => {
+      navigator.clipboard.writeText('Subject: ' + subject + '\n\n' + body).then(() => {
+        copyBtn.textContent = '✓ Copied!'; copyBtn.classList.add('copied');
+        setTimeout(() => { copyBtn.textContent = '⧉ Copy Email Body'; copyBtn.classList.remove('copied'); }, 2000);
+      });
+    };
+
+    const mailtoBtn = document.createElement('button'); mailtoBtn.className = 'mailto-btn'; mailtoBtn.textContent = '↗ Open in Outlook';
+    mailtoBtn.onclick = () => {
+      const to = c.email || '';
+      window.location.href = 'mailto:' + to + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    };
+
+    const redraftBtn = document.createElement('button'); redraftBtn.className = 'copy-btn'; redraftBtn.textContent = '↺ Redraft';
+    redraftBtn.onclick = () => draftEmail(name);
+
+    actions.appendChild(copyBtn);
+    if (c.email) actions.appendChild(mailtoBtn);
+    actions.appendChild(redraftBtn);
+
+    draftDiv.appendChild(hdr); draftDiv.appendChild(subRow); draftDiv.appendChild(bodyDiv); draftDiv.appendChild(actions);
+    panel.appendChild(draftDiv);
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  } catch(e) {
+    panel.innerHTML = '<div class="draft-panel"><div class="draft-body-text" style="color:#94a3b8;padding:16px">Could not generate email. Check your connection and try again.</div></div>';
+  }
+}
+
+// =============================================
+// MASS OUTREACH
+// =============================================
+let massFiltered = [];
+
+function openMassModal() {
+  document.getElementById('mass-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('mass-notes').value = '';
+  document.getElementById('mass-followup').value = '';
+  document.getElementById('mass-search').value = '';
+  massFiltered = [...CONTACTS].sort((a,b) => a.name.localeCompare(b.name));
+  renderMassContactList();
+  document.getElementById('massModal').classList.add('open');
+}
+
+function closeMassModal() {
+  document.getElementById('massModal').classList.remove('open');
+}
+
+function renderMassContactList() {
+  const search = (document.getElementById('mass-search').value || '').toLowerCase();
+  const visible = massFiltered.filter(c =>
+    !search ||
+    c.name.toLowerCase().includes(search) ||
+    c.agency.toLowerCase().includes(search) ||
+    c.state.toLowerCase().includes(search)
+  );
+  const list = document.getElementById('mass-contact-list');
+  list.innerHTML = '';
+  visible.forEach(c => {
+    const row = document.createElement('div'); row.className = 'mass-contact-row';
+    row.onclick = () => { cb.checked = !cb.checked; updateMassCount(); };
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.id = 'mass-cb-' + c.name.replace(/\s+/g,'_');
+    cb.dataset.name = c.name;
+    cb.onclick = e => { e.stopPropagation(); updateMassCount(); };
+
+    const nameEl = document.createElement('div'); nameEl.className = 'mcr-name'; nameEl.textContent = c.name;
+    const agencyEl = document.createElement('div'); agencyEl.className = 'mcr-agency'; agencyEl.textContent = c.agency;
+    const tierEl = document.createElement('span'); tierEl.className = 'tier-badge tier-' + c.tier + ' mcr-tier'; tierEl.textContent = c.tier;
+
+    const info = document.createElement('div'); info.style.flex = '1';
+    info.appendChild(nameEl); info.appendChild(agencyEl);
+
+    row.appendChild(cb); row.appendChild(info); row.appendChild(tierEl);
+    list.appendChild(row);
+  });
+  updateMassCount();
+}
+
+function filterMassContacts() { renderMassContactList(); }
+
+function updateMassCount() {
+  const checked = document.querySelectorAll('#mass-contact-list input[type=checkbox]:checked').length;
+  document.getElementById('mass-selected-count').textContent = checked + ' contact' + (checked !== 1 ? 's' : '') + ' selected';
+}
+
+function massSelectAll() {
+  document.querySelectorAll('#mass-contact-list input[type=checkbox]').forEach(cb => cb.checked = true);
+  updateMassCount();
+}
+
+function massSelectTier(tier) {
+  document.querySelectorAll('#mass-contact-list input[type=checkbox]').forEach(cb => {
+    const name = cb.dataset.name;
+    const c = CONTACTS.find(c => c.name === name);
+    if (c && c.tier === tier) cb.checked = true;
+  });
+  updateMassCount();
+}
+
+function massClearAll() {
+  document.querySelectorAll('#mass-contact-list input[type=checkbox]').forEach(cb => cb.checked = false);
+  updateMassCount();
+}
+
+function saveMassLog() {
+  const date = document.getElementById('mass-date').value;
+  const type = document.getElementById('mass-type').value;
+  const outcome = document.getElementById('mass-outcome').value;
+  const notes = document.getElementById('mass-notes').value;
+  const followup = document.getElementById('mass-followup').value;
+
+  const selected = [...document.querySelectorAll('#mass-contact-list input[type=checkbox]:checked')]
+    .map(cb => cb.dataset.name);
+
+  if (!date) { alert('Please select a date.'); return; }
+  if (!selected.length) { alert('Please select at least one contact.'); return; }
+
+  // Deduplicate — skip if exact same contact+date+type already logged
+  const existingKeys = new Set(outreachLog.map(l => l.contact + '|' + l.date + '|' + l.type));
+  let added = 0;
+  selected.forEach(name => {
+    const key = name + '|' + date + '|' + type;
+    if (!existingKeys.has(key)) {
+      outreachLog.push({ contact: name, date, type, outcome, notes, followup, logged: Date.now() });
+      existingKeys.add(key);
+      added++;
+    }
+  });
+
+  localStorage.setItem('dlac_outreach', JSON.stringify(outreachLog));
+  closeMassModal();
+
+  const activeView = document.querySelector('.view.active').id.replace('view-','');
+  if (activeView === 'dashboard') renderDashboard();
+  else if (activeView === 'contacts') renderContacts();
+  else if (activeView === 'outreach') renderHistory();
+  else if (activeView === 'priority') renderFullPriority();
+
+  showToast('Logged ' + type + ' outreach for ' + added + ' contact' + (added !== 1 ? 's' : '') + (selected.length - added > 0 ? ' (' + (selected.length - added) + ' duplicates skipped)' : ''));
+}
+
+// =============================================
+// API KEY MANAGEMENT
+// =============================================
+function getApiKey() {
+  return localStorage.getItem('dlac_api_key') || '';
+}
+
+function saveApiKey() {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (!key.startsWith('sk-ant-')) {
+    alert('That doesn\'t look right — your key should start with sk-ant-');
+    return;
+  }
+  localStorage.setItem('dlac_api_key', key);
+  closeApiKeyModal();
+  updateApiStatus();
+  showToast('API key saved — AI features are now active ✨');
+  renderDashboard();
+}
+
+function openApiKeyModal() {
+  const existing = getApiKey();
+  if (existing) document.getElementById('api-key-input').value = existing;
+  document.getElementById('apiKeyModal').classList.add('open');
+}
+
+function closeApiKeyModal() {
+  document.getElementById('apiKeyModal').classList.remove('open');
+}
+
+function updateApiStatus() {
+  const el = document.getElementById('api-status');
+  if (!el) return;
+  if (getApiKey()) {
+    el.textContent = '✓ AI Connected';
+    el.style.cssText += 'color:#10b981;border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.08)';
+  } else {
+    el.textContent = '⚠ AI Not Connected';
+    el.style.cssText += 'color:#f59e0b;border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.08)';
+  }
+}
+
+function apiHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'x-api-key': getApiKey(),
+    'anthropic-version': '2023-06-01',
+    'anthropic-dangerous-request-override': 'true'
+  };
+}
+
+// =============================================
+// INIT
+// =============================================
+renderDashboard();
+
+// Set today's date in log modal on init
+document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+</script>
+</body>
+</html>
